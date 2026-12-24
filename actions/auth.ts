@@ -1,0 +1,302 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  DEFAULT_AUTHENTICATED_REDIRECT,
+  LOGIN_PATH,
+  sanitizeRedirectPath,
+} from "@/lib/supabase/routes";
+import { createClient } from "@/lib/supabase/server";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  resetPasswordSchema,
+  signupSchema,
+} from "@/lib/validation/auth";
+
+export interface AuthActionState {
+  status: "idle" | "error" | "success";
+  message?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+const NOT_CONFIGURED_ERROR: AuthActionState = {
+  status: "error",
+  message:
+    "Supabase n'est pas encore configuré. Ajoutez NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY dans .env.local puis redémarrez le serveur.",
+};
+
+function mapSupabaseAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid login credentials")) {
+    return "Adresse email ou mot de passe incorrect.";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "Votre adresse email n'est pas encore confirmée. Cliquez sur le lien reçu par email.";
+  }
+  if (
+    lower.includes("user already registered") ||
+    lower.includes("already been registered")
+  ) {
+    return "Un compte existe déjà avec cette adresse email.";
+  }
+  if (lower.includes("rate limit") || lower.includes("too many requests")) {
+    return "Trop de tentatives. Veuillez patienter quelques minutes avant de réessayer.";
+  }
+  if (lower.includes("password should be at least")) {
+    return "Le mot de passe doit contenir au moins 8 caractères.";
+  }
+  if (lower.includes("same password") || lower.includes("different from the old")) {
+    return "Le nouveau mot de passe doit être différent de l'ancien.";
+  }
+  return "Une erreur d'authentification est survenue. Veuillez réessayer.";
+}
+
+async function resolveAppOrigin(): Promise<string> {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+
+  const headerStore = await headers();
+  const host =
+    headerStore.get("x-forwarded-host") ??
+    headerStore.get("host") ??
+    "localhost:3000";
+  const proto =
+    headerStore.get("x-forwarded-proto") ??
+    (host.startsWith("localhost") || host.startsWith("127.0.0.1")
+      ? "http"
+      : "https");
+
+  return `${proto}://${host}`;
+}
+
+export async function signInAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return NOT_CONFIGURED_ERROR;
+  }
+
+  const parsed = loginSchema.safeParse({
+    email: String(formData.get("email") ?? ""),
+    password: String(formData.get("password") ?? ""),
+  });
+
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "form");
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return {
+      status: "error",
+      message: "Veuillez vérifier les champs saisis.",
+      fieldErrors,
+    };
+  }
+
+  const nextTarget = sanitizeRedirectPath(
+    String(formData.get("next") ?? ""),
+    DEFAULT_AUTHENTICATED_REDIRECT
+  );
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({
+    email: parsed.data.email,
+    password: parsed.data.password,
+  });
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapSupabaseAuthError(error.message),
+    };
+  }
+
+  revalidatePath("/", "layout");
+  redirect(nextTarget);
+}
+
+export async function signUpAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return NOT_CONFIGURED_ERROR;
+  }
+
+  const parsed = signupSchema.safeParse({
+    fullName: String(formData.get("fullName") ?? ""),
+    email: String(formData.get("email") ?? ""),
+    password: String(formData.get("password") ?? ""),
+    confirmPassword: String(formData.get("confirmPassword") ?? ""),
+  });
+
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "form");
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return {
+      status: "error",
+      message: "Veuillez corriger les champs indiqués.",
+      fieldErrors,
+    };
+  }
+
+  const origin = await resolveAppOrigin();
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    options: {
+      data: {
+        full_name: parsed.data.fullName,
+      },
+      emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(
+        DEFAULT_AUTHENTICATED_REDIRECT
+      )}`,
+    },
+  });
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapSupabaseAuthError(error.message),
+    };
+  }
+
+  // Si la confirmation email est désactivée sur le projet Supabase, la session est immédiate.
+  if (data.session) {
+    revalidatePath("/", "layout");
+    redirect(DEFAULT_AUTHENTICATED_REDIRECT);
+  }
+
+  return {
+    status: "success",
+    message:
+      "Votre compte a été créé ! Vérifiez votre boîte email et cliquez sur le lien de confirmation pour accéder à IziFacture.",
+  };
+}
+
+export async function forgotPasswordAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return NOT_CONFIGURED_ERROR;
+  }
+
+  const parsed = forgotPasswordSchema.safeParse({
+    email: String(formData.get("email") ?? ""),
+  });
+
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "form");
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return {
+      status: "error",
+      message: "Veuillez saisir une adresse email valide.",
+      fieldErrors,
+    };
+  }
+
+  const origin = await resolveAppOrigin();
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    parsed.data.email,
+    {
+      redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(
+        "/reset-password"
+      )}`,
+    }
+  );
+
+  if (error && error.message.toLowerCase().includes("rate limit")) {
+    return {
+      status: "error",
+      message: mapSupabaseAuthError(error.message),
+    };
+  }
+
+  // Message volontairement neutre pour ne pas révéler si un email existe en base.
+  return {
+    status: "success",
+    message:
+      "Si un compte correspond à cette adresse email, un lien de réinitialisation vient d'y être envoyé.",
+  };
+}
+
+export async function updatePasswordAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return NOT_CONFIGURED_ERROR;
+  }
+
+  const parsed = resetPasswordSchema.safeParse({
+    password: String(formData.get("password") ?? ""),
+    confirmPassword: String(formData.get("confirmPassword") ?? ""),
+  });
+
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "form");
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return {
+      status: "error",
+      message: "Veuillez vérifier le nouveau mot de passe.",
+      fieldErrors,
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return {
+      status: "error",
+      message:
+        "Votre lien de réinitialisation a expiré ou est invalide. Demandez un nouveau lien.",
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapSupabaseAuthError(error.message),
+    };
+  }
+
+  revalidatePath("/", "layout");
+  redirect(DEFAULT_AUTHENTICATED_REDIRECT);
+}
+
+export async function signOutAction(): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createClient();
+    await supabase.auth.signOut({ scope: "local" });
+  }
+  revalidatePath("/", "layout");
+  redirect(LOGIN_PATH);
+}
