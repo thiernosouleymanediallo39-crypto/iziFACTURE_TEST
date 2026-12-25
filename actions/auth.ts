@@ -63,8 +63,16 @@ function mapSupabaseAuthError(message: string): string {
   ) {
     return "Code invalide ou expiré. Vérifiez les chiffres saisis ou demandez un nouveau code.";
   }
+  if (
+    lower.includes("context deadline exceeded") ||
+    lower.includes("request_timeout") ||
+    lower.includes("timeout") ||
+    lower.includes("504")
+  ) {
+    return "Le serveur d'envoi d'emails (SMTP) configuré dans Supabase ne répond pas (timeout 504). Vérifiez le Host et le Port dans Supabase → Auth → SMTP Settings.";
+  }
   if (lower.includes("error sending") || lower.includes("smtp")) {
-    return "Impossible d'envoyer l'email pour le moment. Vérifiez la configuration SMTP de Supabase.";
+    return "Impossible d'envoyer l'email pour le moment. Vérifiez vos identifiants SMTP dans Supabase → Auth → SMTP Settings.";
   }
   return "Une erreur d'authentification est survenue. Veuillez réessayer.";
 }
@@ -169,10 +177,41 @@ export async function signUpAction(
     };
   }
 
-  const origin = await resolveAppOrigin();
+  const normalizedEmail = parsed.data.email.toLowerCase();
+
+  const domainCheck = await verifyEmailDomainCanReceiveMail(normalizedEmail);
+  if (!domainCheck.deliverable) {
+    return {
+      status: "error",
+      message:
+        domainCheck.reason ??
+        "Cette adresse email ne semble pas pouvoir recevoir de courriels.",
+      fieldErrors: {
+        email: domainCheck.reason ?? "Adresse email invalide.",
+      },
+    };
+  }
+
   const supabase = await createClient();
+
+  const { data: checkRows } = await supabase.rpc("check_recovery_email", {
+    p_email: normalizedEmail,
+  });
+  const existingAccount = Array.isArray(checkRows) ? checkRows[0] : checkRows;
+  if (existingAccount?.account_exists) {
+    return {
+      status: "error",
+      message:
+        "Un compte existe déjà avec cette adresse email. Connectez-vous ou utilisez « Mot de passe oublié ».",
+      fieldErrors: {
+        email: "Cette adresse email est déjà utilisée.",
+      },
+    };
+  }
+
+  const origin = await resolveAppOrigin();
   const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
+    email: normalizedEmail,
     password: parsed.data.password,
     options: {
       data: {
@@ -185,9 +224,30 @@ export async function signUpAction(
   });
 
   if (error) {
+    console.error(
+      "[auth] signUp error:",
+      error.code ?? error.status,
+      error.message
+    );
     return {
       status: "error",
       message: mapSupabaseAuthError(error.message),
+    };
+  }
+
+  // Supabase renvoie parfois un utilisateur factice sans identité si l'email existe déjà
+  if (
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    return {
+      status: "error",
+      message:
+        "Un compte existe déjà avec cette adresse email. Connectez-vous ou utilisez « Mot de passe oublié ».",
+      fieldErrors: {
+        email: "Cette adresse email est déjà utilisée.",
+      },
     };
   }
 
