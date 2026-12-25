@@ -161,11 +161,20 @@ export function ResetPasswordForm({
           ) : (
             <>
               <KeyRound className="h-4 w-4" />
-              Enregistrer le mot de passe
+              Enregistrer et accéder à l&apos;application
             </>
           )}
         </button>
       </form>
+
+      <p className="mt-5 border-t border-[#F3F4F6] pt-4 text-center text-[13px] text-[#6B7280]">
+        <Link
+          href="/dashboard"
+          className="font-medium text-[#374151] underline-offset-2 hover:text-[#111827] hover:underline"
+        >
+          Accéder directement à l&apos;application (changer plus tard)
+        </Link>
+      </p>
     </div>
   );
 }

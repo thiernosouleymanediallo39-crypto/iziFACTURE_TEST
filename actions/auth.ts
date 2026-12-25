@@ -487,11 +487,8 @@ export async function updatePasswordAction(
     };
   }
 
-  // Déconnecte la session temporaire de récupération afin que l'utilisateur
-  // se reconnecte proprement avec son nouveau mot de passe.
-  await supabase.auth.signOut({ scope: "local" });
   revalidatePath("/", "layout");
-  redirect(`${LOGIN_PATH}?reset=success`);
+  redirect(DEFAULT_AUTHENTICATED_REDIRECT);
 }
 
 export async function signOutAction(): Promise<void> {
