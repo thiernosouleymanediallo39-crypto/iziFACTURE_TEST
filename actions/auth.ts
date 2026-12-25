@@ -10,6 +10,7 @@ import {
   sanitizeRedirectPath,
 } from "@/lib/supabase/routes";
 import { createClient } from "@/lib/supabase/server";
+import { verifyEmailDomainCanReceiveMail } from "@/lib/validation/email-domain";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -228,16 +229,78 @@ export async function forgotPasswordAction(
     };
   }
 
-  const origin = await resolveAppOrigin();
+  const normalizedEmail = parsed.data.email.toLowerCase();
+
+  // 1. Vérifie que le domaine de l'adresse email existe et accepte les courriels (MX)
+  const domainCheck = await verifyEmailDomainCanReceiveMail(normalizedEmail);
+  if (!domainCheck.deliverable) {
+    return {
+      status: "error",
+      email: normalizedEmail,
+      message:
+        domainCheck.reason ??
+        "Cette adresse email ne semble pas pouvoir recevoir de courriels.",
+      fieldErrors: {
+        email:
+          domainCheck.reason ??
+          "Adresse email invalide ou domaine injoignable.",
+      },
+    };
+  }
+
+  // 2. Vérifie que le compte existe bien dans Supabase Auth avant d'envoyer un code
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(
-    parsed.data.email,
-    {
-      redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(
-        "/reset-password"
-      )}`,
-    }
+  const { data: checkRows, error: checkError } = await supabase.rpc(
+    "check_recovery_email",
+    { p_email: normalizedEmail }
   );
+
+  if (checkError) {
+    console.error(
+      "[auth] check_recovery_email error:",
+      checkError.code,
+      checkError.message
+    );
+    return {
+      status: "error",
+      email: normalizedEmail,
+      message:
+        "Impossible de vérifier votre compte pour le moment. Veuillez réessayer.",
+    };
+  }
+
+  const accountStatus = Array.isArray(checkRows) ? checkRows[0] : checkRows;
+  if (!accountStatus?.account_exists) {
+    return {
+      status: "error",
+      email: normalizedEmail,
+      message:
+        "Aucun compte IziFacture n'est associé à cette adresse email. Vérifiez l'orthographe ou créez un compte.",
+      fieldErrors: {
+        email: "Aucun compte trouvé pour cette adresse email.",
+      },
+    };
+  }
+
+  if (!accountStatus.email_confirmed) {
+    return {
+      status: "error",
+      email: normalizedEmail,
+      message:
+        "Ce compte n'a pas encore confirmé son adresse email. Cliquez d'abord sur le lien de confirmation reçu lors de votre inscription.",
+      fieldErrors: {
+        email: "Adresse email non confirmée.",
+      },
+    };
+  }
+
+  // 3. Compte vérifié et joignable : envoi du code de réinitialisation
+  const origin = await resolveAppOrigin();
+  const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+    redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(
+      "/reset-password"
+    )}`,
+  });
 
   if (error) {
     console.error(
@@ -245,28 +308,17 @@ export async function forgotPasswordAction(
       error.code ?? error.status,
       error.message
     );
-    const lower = error.message.toLowerCase();
-    if (
-      lower.includes("rate limit") ||
-      lower.includes("too many requests") ||
-      lower.includes("for security purposes") ||
-      lower.includes("error sending") ||
-      lower.includes("smtp")
-    ) {
-      return {
-        status: "error",
-        email: parsed.data.email,
-        message: mapSupabaseAuthError(error.message),
-      };
-    }
+    return {
+      status: "error",
+      email: normalizedEmail,
+      message: mapSupabaseAuthError(error.message),
+    };
   }
 
-  // Message volontairement neutre pour ne pas révéler si un email existe en base.
   return {
     status: "success",
-    email: parsed.data.email,
-    message:
-      "Si un compte correspond à cette adresse email, un code de réinitialisation vient d'être envoyé.",
+    email: normalizedEmail,
+    message: `Un code de réinitialisation vient d'être envoyé à ${normalizedEmail}.`,
   };
 }
 

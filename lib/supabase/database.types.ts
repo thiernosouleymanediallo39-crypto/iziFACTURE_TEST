@@ -556,6 +556,13 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      check_recovery_email: {
+        Args: { p_email: string };
+        Returns: {
+          account_exists: boolean;
+          email_confirmed: boolean;
+        }[];
+      };
       dashboard_stats: {
         Args: { p_company_id: string };
         Returns: {
