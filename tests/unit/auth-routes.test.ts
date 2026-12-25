@@ -12,6 +12,7 @@ import {
   loginSchema,
   resetPasswordSchema,
   signupSchema,
+  verifyRecoveryOtpSchema,
 } from "@/lib/validation/auth";
 
 describe("Classification des routes Supabase Auth", () => {
@@ -159,6 +160,27 @@ describe("Validation Zod des formulaires d'authentification", () => {
       resetPasswordSchema.safeParse({
         password: "NewPassword123!",
         confirmPassword: "Mismatch123!",
+      }).success
+    ).toBe(false);
+
+    expect(
+      verifyRecoveryOtpSchema.safeParse({
+        email: "koto@izifacture.sn",
+        code: "123456",
+      }).success
+    ).toBe(true);
+
+    expect(
+      verifyRecoveryOtpSchema.safeParse({
+        email: "koto@izifacture.sn",
+        code: "12345678",
+      }).success
+    ).toBe(true);
+
+    expect(
+      verifyRecoveryOtpSchema.safeParse({
+        email: "koto@izifacture.sn",
+        code: "12ab56",
       }).success
     ).toBe(false);
   });

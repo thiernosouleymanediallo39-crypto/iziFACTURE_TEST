@@ -33,18 +33,18 @@ export function ResetPasswordForm({
     return (
       <div>
         <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-[#111827]">
-          Lien de réinitialisation requis
+          Code de réinitialisation requis
         </h1>
         <p className="mt-2 text-[13.5px] leading-relaxed text-[#4B5563]">
-          Pour définir un nouveau mot de passe, ouvrez le lien reçu par email ou
-          demandez-en un nouveau.
+          Pour définir un nouveau mot de passe, saisissez le code reçu par email
+          (ou ouvrez le lien de réinitialisation).
         </p>
         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
           <Link
             href="/forgot-password"
             className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-[#111111] px-4 text-[13.5px] font-medium text-white transition-colors hover:bg-[#27272A]"
           >
-            Demander un lien
+            Recevoir un code
           </Link>
           <Link
             href="/login"

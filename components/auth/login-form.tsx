@@ -3,7 +3,14 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  LogIn,
+} from "lucide-react";
 import { signInAction, type AuthActionState } from "@/actions/auth";
 import { AuthSetupBanner } from "@/components/auth/auth-setup-banner";
 import { sanitizeRedirectPath } from "@/lib/supabase/routes";
@@ -17,6 +24,7 @@ interface LoginFormProps {
 export function LoginForm({ supabaseConfigured }: LoginFormProps) {
   const searchParams = useSearchParams();
   const nextPath = sanitizeRedirectPath(searchParams.get("next"));
+  const passwordResetSuccess = searchParams.get("reset") === "success";
   const [state, formAction, isPending] = useActionState(
     signInAction,
     INITIAL_STATE
@@ -35,6 +43,19 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
       </div>
 
       {!supabaseConfigured && <AuthSetupBanner />}
+
+      {passwordResetSuccess && state.status !== "error" && (
+        <div
+          role="status"
+          className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-3 text-[13px] text-[#166534]"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Votre mot de passe a été réinitialisé avec succès. Connectez-vous
+            avec votre nouveau mot de passe.
+          </span>
+        </div>
+      )}
 
       {state.status === "error" && state.message && (
         <div

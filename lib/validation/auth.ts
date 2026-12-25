@@ -44,6 +44,21 @@ export const forgotPasswordSchema = z.object({
     .email("Veuillez saisir une adresse email valide."),
 });
 
+export const verifyRecoveryOtpSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Veuillez saisir votre adresse email.")
+    .email("Veuillez saisir une adresse email valide."),
+  code: z
+    .string()
+    .trim()
+    .regex(
+      /^\d{6,8}$/,
+      "Veuillez saisir le code numérique reçu par email (6 à 8 chiffres)."
+    ),
+});
+
 export const resetPasswordSchema = z
   .object({
     password: z

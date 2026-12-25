@@ -15,11 +15,13 @@ import {
   loginSchema,
   resetPasswordSchema,
   signupSchema,
+  verifyRecoveryOtpSchema,
 } from "@/lib/validation/auth";
 
 export interface AuthActionState {
   status: "idle" | "error" | "success";
   message?: string;
+  email?: string;
   fieldErrors?: Record<string, string>;
 }
 
@@ -52,27 +54,42 @@ function mapSupabaseAuthError(message: string): string {
   if (lower.includes("same password") || lower.includes("different from the old")) {
     return "Le nouveau mot de passe doit être différent de l'ancien.";
   }
+  if (
+    lower.includes("token has expired") ||
+    lower.includes("otp_expired") ||
+    lower.includes("invalid otp") ||
+    lower.includes("invalid token")
+  ) {
+    return "Code invalide ou expiré. Vérifiez les chiffres saisis ou demandez un nouveau code.";
+  }
+  if (lower.includes("error sending") || lower.includes("smtp")) {
+    return "Impossible d'envoyer l'email pour le moment. Vérifiez la configuration SMTP de Supabase.";
+  }
   return "Une erreur d'authentification est survenue. Veuillez réessayer.";
 }
 
 async function resolveAppOrigin(): Promise<string> {
+  // Privilégie l'hôte réel de la requête (évite un décalage avec NEXT_PUBLIC_APP_URL sur Vercel)
+  const headerStore = await headers();
+  const host =
+    headerStore.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    headerStore.get("host")?.trim();
+
+  if (host) {
+    const proto =
+      headerStore.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+      (host.startsWith("localhost") || host.startsWith("127.0.0.1")
+        ? "http"
+        : "https");
+    return `${proto}://${host}`;
+  }
+
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (configured) {
     return configured.replace(/\/+$/, "");
   }
 
-  const headerStore = await headers();
-  const host =
-    headerStore.get("x-forwarded-host") ??
-    headerStore.get("host") ??
-    "localhost:3000";
-  const proto =
-    headerStore.get("x-forwarded-proto") ??
-    (host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https");
-
-  return `${proto}://${host}`;
+  return "http://localhost:3000";
 }
 
 export async function signInAction(
@@ -222,19 +239,89 @@ export async function forgotPasswordAction(
     }
   );
 
-  if (error && error.message.toLowerCase().includes("rate limit")) {
-    return {
-      status: "error",
-      message: mapSupabaseAuthError(error.message),
-    };
+  if (error) {
+    console.error(
+      "[auth] resetPasswordForEmail error:",
+      error.code ?? error.status,
+      error.message
+    );
+    const lower = error.message.toLowerCase();
+    if (
+      lower.includes("rate limit") ||
+      lower.includes("too many requests") ||
+      lower.includes("for security purposes") ||
+      lower.includes("error sending") ||
+      lower.includes("smtp")
+    ) {
+      return {
+        status: "error",
+        email: parsed.data.email,
+        message: mapSupabaseAuthError(error.message),
+      };
+    }
   }
 
   // Message volontairement neutre pour ne pas révéler si un email existe en base.
   return {
     status: "success",
+    email: parsed.data.email,
     message:
-      "Si un compte correspond à cette adresse email, un lien de réinitialisation vient d'y être envoyé.",
+      "Si un compte correspond à cette adresse email, un code de réinitialisation vient d'être envoyé.",
   };
+}
+
+export async function verifyRecoveryOtpAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return NOT_CONFIGURED_ERROR;
+  }
+
+  const rawEmail = String(formData.get("email") ?? "").trim();
+  const rawCode = String(formData.get("code") ?? "").replace(/\s+/g, "");
+
+  const parsed = verifyRecoveryOtpSchema.safeParse({
+    email: rawEmail,
+    code: rawCode,
+  });
+
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "form");
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return {
+      status: "error",
+      email: rawEmail,
+      message: "Veuillez vérifier votre adresse email et le code reçu.",
+      fieldErrors,
+    };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({
+    email: parsed.data.email,
+    token: parsed.data.code,
+    type: "recovery",
+  });
+
+  if (error) {
+    console.error(
+      "[auth] verifyRecoveryOtp error:",
+      error.code ?? error.status,
+      error.message
+    );
+    return {
+      status: "error",
+      email: parsed.data.email,
+      message: mapSupabaseAuthError(error.message),
+    };
+  }
+
+  revalidatePath("/", "layout");
+  redirect("/reset-password");
 }
 
 export async function updatePasswordAction(
@@ -288,8 +375,11 @@ export async function updatePasswordAction(
     };
   }
 
+  // Déconnecte la session temporaire de récupération afin que l'utilisateur
+  // se reconnecte proprement avec son nouveau mot de passe.
+  await supabase.auth.signOut({ scope: "local" });
   revalidatePath("/", "layout");
-  redirect(DEFAULT_AUTHENTICATED_REDIRECT);
+  redirect(`${LOGIN_PATH}?reset=success`);
 }
 
 export async function signOutAction(): Promise<void> {
