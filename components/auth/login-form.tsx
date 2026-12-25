@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { signInAction, type AuthActionState } from "@/actions/auth";
 import { AuthSetupBanner } from "@/components/auth/auth-setup-banner";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { sanitizeRedirectPath } from "@/lib/supabase/routes";
 
 const INITIAL_STATE: AuthActionState = { status: "idle" };
@@ -66,6 +67,19 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
           <span>{state.message}</span>
         </div>
       )}
+
+      <GoogleAuthButton
+        disabled={!supabaseConfigured || isPending}
+        nextPath={nextPath}
+      />
+
+      <div className="my-5 flex items-center gap-3">
+        <span className="h-px flex-1 bg-[#E5E7EB]" />
+        <span className="text-[12px] font-medium text-[#9CA3AF]">
+          ou par email
+        </span>
+        <span className="h-px flex-1 bg-[#E5E7EB]" />
+      </div>
 
       <form action={formAction} className="space-y-4" noValidate>
         <input type="hidden" name="next" value={nextPath} />

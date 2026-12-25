@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { signUpAction, type AuthActionState } from "@/actions/auth";
 import { AuthSetupBanner } from "@/components/auth/auth-setup-banner";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 
 const INITIAL_STATE: AuthActionState = { status: "idle" };
 
@@ -70,6 +71,16 @@ export function SignupForm({ supabaseConfigured }: SignupFormProps) {
           <span>{state.message}</span>
         </div>
       )}
+
+      <GoogleAuthButton disabled={!supabaseConfigured || isPending} />
+
+      <div className="my-5 flex items-center gap-3">
+        <span className="h-px flex-1 bg-[#E5E7EB]" />
+        <span className="text-[12px] font-medium text-[#9CA3AF]">
+          ou avec votre email
+        </span>
+        <span className="h-px flex-1 bg-[#E5E7EB]" />
+      </div>
 
       <form action={formAction} className="space-y-4" noValidate>
         <div>

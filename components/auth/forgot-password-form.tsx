@@ -17,6 +17,7 @@ import {
   type AuthActionState,
 } from "@/actions/auth";
 import { AuthSetupBanner } from "@/components/auth/auth-setup-banner";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 
 const INITIAL_STATE: AuthActionState = { status: "idle" };
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -242,6 +243,19 @@ export function ForgotPasswordForm({
           <span>{sendState.message}</span>
         </div>
       )}
+
+      <GoogleAuthButton
+        disabled={!supabaseConfigured || isSending}
+        label="Se reconnecter en 1 clic avec Google"
+      />
+
+      <div className="my-5 flex items-center gap-3">
+        <span className="h-px flex-1 bg-[#E5E7EB]" />
+        <span className="text-[12px] font-medium text-[#9CA3AF]">
+          ou recevoir un code par email
+        </span>
+        <span className="h-px flex-1 bg-[#E5E7EB]" />
+      </div>
 
       <form action={sendAction} className="space-y-4" noValidate>
         <div>
