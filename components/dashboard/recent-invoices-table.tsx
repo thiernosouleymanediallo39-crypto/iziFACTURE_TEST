@@ -9,6 +9,7 @@ import {
   STATUS_CONFIG,
   StatusBadge,
 } from "@/components/invoices/status-badge";
+import { InvoiceRowStatusMenu } from "@/components/invoices/invoice-row-status-menu";
 import { useGlobalSearch } from "@/components/layout/search-context";
 import { useMockStore } from "@/lib/mock-store";
 import { formatDateDMY } from "@/lib/dates";
@@ -159,7 +160,7 @@ function MobileInvoiceCard({
         />
       )}
 
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-[14px] font-medium text-[#111827]">
             {invoice.clientName}
@@ -168,7 +169,14 @@ function MobileInvoiceCard({
             {invoice.clientEmail}
           </p>
         </div>
-        <StatusBadge status={invoice.status} />
+        <div className="flex shrink-0 items-center gap-1">
+          <StatusBadge status={invoice.status} />
+          <InvoiceRowStatusMenu
+            invoiceId={invoice.id}
+            currentStatus={invoice.status}
+            invoiceNumber={invoice.number}
+          />
+        </div>
       </div>
 
       <div className="mt-3 flex items-center justify-between border-t border-[#F3F4F6] pt-2.5 text-[12.5px] text-[#6B7280]">
@@ -323,8 +331,11 @@ export function RecentInvoicesTable({
                   <th className="px-4 py-3.5 font-medium">Numéro</th>
                   <th className="px-4 py-3.5 font-medium">Date</th>
                   <th className="px-4 py-3.5 font-medium">Statut</th>
-                  <th className="py-3.5 pl-4 pr-6 text-right font-medium">
+                  <th className="py-3.5 pl-4 pr-3 text-right font-medium">
                     {amountColumnLabel}
+                  </th>
+                  <th className="w-12 py-3.5 pl-1 pr-4 text-right font-medium">
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -368,7 +379,7 @@ export function RecentInvoicesTable({
                         <StatusBadge status={invoice.status} />
                       </td>
 
-                      <td className="py-4 pl-4 pr-6 text-right whitespace-nowrap">
+                      <td className="py-4 pl-4 pr-3 text-right whitespace-nowrap">
                         <p
                           className={cn(
                             "font-semibold tabular-nums",
@@ -383,6 +394,17 @@ export function RecentInvoicesTable({
                           </p>
                         )}
                       </td>
+
+                      <td
+                        onClick={(e) => e.stopPropagation()}
+                        className="py-4 pl-1 pr-4 text-right whitespace-nowrap"
+                      >
+                        <InvoiceRowStatusMenu
+                          invoiceId={invoice.id}
+                          currentStatus={invoice.status}
+                          invoiceNumber={invoice.number}
+                        />
+                      </td>
                     </tr>
                   );
                 })}
@@ -396,9 +418,10 @@ export function RecentInvoicesTable({
                     >
                       {totalSummaryLabel}
                     </td>
-                    <td className="py-3.5 pl-4 pr-6 text-right font-bold text-[#111827] tabular-nums">
+                    <td className="py-3.5 pl-4 pr-3 text-right font-bold text-[#111827] tabular-nums">
                       {formatMoney(totalSummaryAmount, currency)}
                     </td>
+                    <td className="py-3.5 pl-1 pr-4" />
                   </tr>
                 </tfoot>
               )}
