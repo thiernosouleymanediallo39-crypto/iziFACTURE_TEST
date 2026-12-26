@@ -125,11 +125,43 @@ const styles = StyleSheet.create({
     letterSpacing: 0.9,
     fontFamily: "Helvetica-Bold",
   },
+  clientNameRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    marginTop: 4,
+    gap: 6,
+  },
   clientName: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: "Helvetica-Bold",
     color: "#111827",
-    marginTop: 4,
+  },
+  clientStatusBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.5,
+    borderColor: "#4B5563",
+    fontSize: 8.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#374151",
+  },
+  clientStatusUnpaid: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#991B1B",
+    color: "#991B1B",
+  },
+  clientStatusPaidDelivered: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#15803D",
+    color: "#15803D",
+  },
+  clientStatusPaidNotDelivered: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#1D4ED8",
+    color: "#1D4ED8",
   },
   table: {
     marginTop: 20,
@@ -235,6 +267,9 @@ const styles = StyleSheet.create({
     fontFamily: "Helvetica-Bold",
     color: "#111827",
   },
+  grandTotalUnpaid: {
+    color: "#991B1B",
+  },
   balanceBox: {
     marginTop: 8,
     padding: 9,
@@ -299,7 +334,7 @@ const styles = StyleSheet.create({
   remainingText: {
     fontSize: 9.5,
     fontFamily: "Helvetica-Bold",
-    color: "#C2410C",
+    color: "#991B1B",
   },
   wordsBox: {
     marginTop: 18,
@@ -308,6 +343,9 @@ const styles = StyleSheet.create({
     borderLeftWidth: 2.5,
     borderLeftColor: "#111111",
     backgroundColor: "#FAFAFA",
+  },
+  wordsBoxUnpaid: {
+    borderLeftColor: "#991B1B",
   },
   wordsText: {
     fontSize: 8.5,
@@ -362,6 +400,26 @@ export function InvoicePdfDocument({
   priorBalance,
 }: InvoicePdfDocumentProps) {
   const statusLabel = STATUS_CONFIG[invoice.status].label;
+  const isUnpaidOwed =
+    invoice.status !== "draft" &&
+    invoice.status !== "cancelled" &&
+    invoice.status !== "paid_delivered" &&
+    invoice.status !== "paid_not_delivered" &&
+    (invoice.remainingAmount > 0 ||
+      invoice.status === "sent" ||
+      invoice.status === "delivered_not_paid" ||
+      invoice.status === "partial_delivered" ||
+      invoice.status === "partial_not_delivered" ||
+      invoice.status === "overdue");
+
+  const statusToneStyle = isUnpaidOwed
+    ? styles.clientStatusUnpaid
+    : invoice.status === "paid_delivered"
+      ? styles.clientStatusPaidDelivered
+      : invoice.status === "paid_not_delivered"
+        ? styles.clientStatusPaidNotDelivered
+        : {};
+
   const hasPaymentChannels = Boolean(
     company.waveNumber ||
       company.orangeMoneyNumber ||
@@ -421,7 +479,6 @@ export function InvoicePdfDocument({
           <View style={styles.invoiceMetaColumn}>
             <Text style={styles.docLabel}>FACTURE</Text>
             <Text style={styles.invoiceNumber}>{invoice.number}</Text>
-            <Text style={styles.statusPill}>{statusLabel}</Text>
             <View style={styles.datesBlock}>
               <Text style={styles.dateRow}>
                 Émission :{" "}
@@ -439,10 +496,15 @@ export function InvoicePdfDocument({
           </View>
         </View>
 
-        {/* Client */}
+        {/* Client + Statut bien visible au niveau du nom */}
         <View style={styles.clientBox}>
           <Text style={styles.sectionEyebrow}>FACTURÉ À</Text>
-          <Text style={styles.clientName}>{invoice.clientName}</Text>
+          <View style={styles.clientNameRow}>
+            <Text style={styles.clientName}>{invoice.clientName}</Text>
+            <Text style={[styles.clientStatusBadge, statusToneStyle]}>
+              ({statusLabel})
+            </Text>
+          </View>
           {invoice.clientEmail || invoice.clientPhone ? (
             <Text style={styles.mutedLine}>
               {[invoice.clientEmail, invoice.clientPhone]
@@ -543,8 +605,20 @@ export function InvoicePdfDocument({
               </Text>
             </View>
             <View style={styles.grandTotalLine}>
-              <Text style={styles.grandTotalLabel}>Total TTC</Text>
-              <Text style={styles.grandTotalVal}>
+              <Text
+                style={[
+                  styles.grandTotalLabel,
+                  isUnpaidOwed ? styles.grandTotalUnpaid : {},
+                ]}
+              >
+                Total TTC
+              </Text>
+              <Text
+                style={[
+                  styles.grandTotalVal,
+                  isUnpaidOwed ? styles.grandTotalUnpaid : {},
+                ]}
+              >
                 {formatMoney(invoice.total, company.currency)}
               </Text>
             </View>
@@ -608,7 +682,9 @@ export function InvoicePdfDocument({
         ) : null}
 
         {/* Montant en lettres (usage légal UEMOA / CEMAC) */}
-        <View style={styles.wordsBox}>
+        <View
+          style={[styles.wordsBox, isUnpaidOwed ? styles.wordsBoxUnpaid : {}]}
+        >
           <Text style={styles.wordsText}>
             Arrêtée la présente facture à la somme de :{" "}
             <Text style={styles.wordsAmount}>

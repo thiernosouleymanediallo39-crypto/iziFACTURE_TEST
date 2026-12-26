@@ -194,6 +194,26 @@ export function InvoiceDetailClient({ invoiceId }: InvoiceDetailClientProps) {
 
   const priorBalance = getClientPriorUnpaidSummary(invoices, invoice);
 
+  const isUnpaidOwed =
+    invoice.status !== "draft" &&
+    invoice.status !== "cancelled" &&
+    invoice.status !== "paid_delivered" &&
+    invoice.status !== "paid_not_delivered" &&
+    (invoice.remainingAmount > 0 ||
+      invoice.status === "sent" ||
+      invoice.status === "delivered_not_paid" ||
+      invoice.status === "partial_delivered" ||
+      invoice.status === "partial_not_delivered" ||
+      invoice.status === "overdue");
+
+  const clientStatusBadgeClass = isUnpaidOwed
+    ? "border-[#991B1B] text-[#991B1B]"
+    : invoice.status === "paid_delivered"
+      ? "border-[#15803D] text-[#15803D]"
+      : invoice.status === "paid_not_delivered"
+        ? "border-[#1D4ED8] text-[#1D4ED8]"
+        : "border-[#4B5563] text-[#374151]";
+
   const paidPercent =
     invoice.total > 0
       ? Math.min(100, Math.round((invoice.amountPaid / invoice.total) * 100))
@@ -724,14 +744,24 @@ export function InvoiceDetailClient({ invoiceId }: InvoiceDetailClientProps) {
             </div>
           </div>
 
-          {/* Coordonnées client */}
+          {/* Coordonnées client + statut bien visible au niveau du nom */}
           <div className="mt-6 rounded-xl border border-[#F0F1F4] bg-[#FAFAFA] p-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#9CA3AF]">
               Facturé à
             </p>
-            <p className="mt-1.5 text-[14.5px] font-semibold text-[#111827]">
-              {invoice.clientName}
-            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <p className="text-[14.5px] font-semibold text-[#111827]">
+                {invoice.clientName}
+              </p>
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-md border-[1.5px] bg-white px-2.5 py-0.5 text-[12px] font-bold leading-tight",
+                  clientStatusBadgeClass
+                )}
+              >
+                ({STATUS_CONFIG[invoice.status].label})
+              </span>
+            </div>
             <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-[#6B7280]">
               {invoice.clientEmail && <span>{invoice.clientEmail}</span>}
               {invoice.clientPhone && <span>{invoice.clientPhone}</span>}
@@ -918,7 +948,12 @@ export function InvoiceDetailClient({ invoiceId }: InvoiceDetailClientProps) {
                   {formatMoney(invoice.taxAmount, currency)}
                 </span>
               </div>
-              <div className="flex items-center justify-between border-t border-[#E5E7EB] pt-3 text-[15.5px] font-bold text-[#111827]">
+              <div
+                className={cn(
+                  "flex items-center justify-between border-t border-[#E5E7EB] pt-3 text-[15.5px] font-bold",
+                  isUnpaidOwed ? "text-[#991B1B]" : "text-[#111827]"
+                )}
+              >
                 <span>Total TTC</span>
                 <span className="tabular-nums">
                   {formatMoney(invoice.total, currency)}
@@ -941,7 +976,7 @@ export function InvoiceDetailClient({ invoiceId }: InvoiceDetailClientProps) {
                     className={cn(
                       "font-bold tabular-nums",
                       invoice.remainingAmount > 0
-                        ? "text-[#C2410C]"
+                        ? "text-[#991B1B]"
                         : "text-[#15803D]"
                     )}
                   >
