@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getActiveCompanyContext, mapClientRow } from "@/lib/data/workspace";
+import { getActiveCompanyId, mapClientRow } from "@/lib/data/workspace";
 import { createClient } from "@/lib/supabase/server";
 import {
   normalizeText,
@@ -16,7 +16,7 @@ export async function createClientAction(
   | { ok: true; client: ClientRecord }
   | { ok: false; error: string; existing?: ClientRecord }
 > {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
   }
@@ -99,7 +99,7 @@ export async function updateClientAction(
   id: string,
   payload: ClientFormPayload
 ): Promise<{ ok: true; client: ClientRecord } | { ok: false; error: string }> {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
   }
@@ -180,7 +180,7 @@ export async function updateClientAction(
 export async function deleteClientAction(
   id: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
   }

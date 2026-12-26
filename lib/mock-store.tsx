@@ -8,7 +8,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
 import {
   createClientAction,
   deleteClientAction,
@@ -155,7 +154,6 @@ export function AppStoreProvider({
   children,
   initialData,
 }: AppStoreProviderProps) {
-  const router = useRouter();
   const { toast } = useToast();
 
   const [companyId, setCompanyId] = useState<string>(
@@ -222,10 +220,9 @@ export function AppStoreProvider({
       }
       setCompany(res.company);
       notify("Paramètres de l'entreprise enregistrés dans Supabase.");
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
   );
 
   const addClient = useCallback(
@@ -236,10 +233,9 @@ export function AppStoreProvider({
       }
       setClients((prev) => [res.client, ...prev]);
       notify(`Client « ${res.client.name} » ajouté et sauvegardé.`);
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
   );
 
   const updateClient = useCallback(
@@ -252,10 +248,9 @@ export function AppStoreProvider({
         prev.map((cli) => (cli.id === id ? res.client : cli))
       );
       notify(`Client « ${res.client.name} » mis à jour.`);
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
   );
 
   const deleteClient = useCallback(
@@ -267,10 +262,9 @@ export function AppStoreProvider({
       }
       setClients((prev) => prev.filter((cli) => cli.id !== id));
       notify("Client supprimé.");
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
   );
 
   const addProduct = useCallback(
@@ -281,10 +275,9 @@ export function AppStoreProvider({
       }
       setSavedProducts((prev) => [res.product, ...prev]);
       notify(`Produit « ${res.product.description} » ajouté au catalogue.`);
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
   );
 
   const updateProduct = useCallback(
@@ -297,10 +290,9 @@ export function AppStoreProvider({
         prev.map((p) => (p.id === id ? res.product : p))
       );
       notify(`Produit « ${res.product.description} » mis à jour.`);
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
   );
 
   const rememberProduct = useCallback(
@@ -326,10 +318,28 @@ export function AppStoreProvider({
       }
       setSavedProducts((prev) => prev.filter((p) => p.id !== productId));
       notify("Produit supprimé du catalogue.");
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
+  );
+
+  const mergeUpsertedProducts = useCallback(
+    (upserted?: RememberedProduct[]) => {
+      if (!upserted || upserted.length === 0) return;
+      setSavedProducts((prev) => {
+        const next = [...prev];
+        for (const product of upserted) {
+          const idx = next.findIndex((p) => p.id === product.id);
+          if (idx >= 0) {
+            next[idx] = product;
+          } else {
+            next.unshift(product);
+          }
+        }
+        return next;
+      });
+    },
+    []
   );
 
   const addInvoice = useCallback(
@@ -340,9 +350,7 @@ export function AppStoreProvider({
         return res;
       }
       setInvoices((prev) => [res.invoice, ...prev]);
-      if (res.products) {
-        setSavedProducts(res.products);
-      }
+      mergeUpsertedProducts(res.products);
 
       const depositAmount = payload.initialDeposit?.amount ?? 0;
       notify(
@@ -352,10 +360,9 @@ export function AppStoreProvider({
             ? `Facture ${res.invoice.number} enregistrée avec acompte de ${formatMoney(depositAmount, company.currency)}.`
             : `Facture ${res.invoice.number} enregistrée avec succès.`
       );
-      router.refresh();
       return { ok: true as const, invoice: res.invoice };
     },
-    [company.currency, notify, router]
+    [company.currency, mergeUpsertedProducts, notify]
   );
 
   const updateInvoice = useCallback(
@@ -368,14 +375,11 @@ export function AppStoreProvider({
       setInvoices((prev) =>
         prev.map((inv) => (inv.id === id ? res.invoice : inv))
       );
-      if (res.products) {
-        setSavedProducts(res.products);
-      }
+      mergeUpsertedProducts(res.products);
       notify("Facture mise à jour.");
-      router.refresh();
       return { ok: true as const, invoice: res.invoice };
     },
-    [notify, router]
+    [mergeUpsertedProducts, notify]
   );
 
   const updateInvoiceStatus = useCallback(
@@ -389,10 +393,9 @@ export function AppStoreProvider({
         prev.map((inv) => (inv.id === id ? res.invoice : inv))
       );
       notify(`Statut changé en « ${STATUS_CONFIG[res.invoice.status].label} ».`);
-      router.refresh();
       return { ok: true as const };
     },
-    [notify, router]
+    [notify]
   );
 
   const duplicateInvoice = useCallback(
@@ -407,10 +410,9 @@ export function AppStoreProvider({
         `Facture dupliquée en brouillon (${res.invoice.number}).`,
         "info"
       );
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
   );
 
   const cancelInvoice = useCallback(
@@ -424,10 +426,9 @@ export function AppStoreProvider({
         prev.map((inv) => (inv.id === id ? res.invoice : inv))
       );
       notify(`Facture ${res.invoice.number} annulée.`, "info");
-      router.refresh();
       return { ok: true as const };
     },
-    [notify, router]
+    [notify]
   );
 
   const deleteInvoice = useCallback(
@@ -439,10 +440,9 @@ export function AppStoreProvider({
       }
       setInvoices((prev) => prev.filter((inv) => inv.id !== id));
       notify("Facture supprimée.");
-      router.refresh();
       return res;
     },
-    [notify, router]
+    [notify]
   );
 
   const recordPayment = useCallback(
@@ -459,10 +459,9 @@ export function AppStoreProvider({
           ? `Facture soldée ! Statut passé en « ${STATUS_CONFIG[res.invoice.status].label} ».`
           : `Acompte de ${formatMoney(Math.round(payload.amount), company.currency)} enregistré — reste ${formatMoney(res.invoice.remainingAmount, company.currency)}.`
       );
-      router.refresh();
       return { ok: true as const };
     },
-    [company.currency, notify, router]
+    [company.currency, notify]
   );
 
   const deletePayment = useCallback(
@@ -476,10 +475,9 @@ export function AppStoreProvider({
         prev.map((inv) => (inv.id === invoiceId ? res.invoice : inv))
       );
       notify("Paiement supprimé et solde recalculé.");
-      router.refresh();
       return { ok: true as const };
     },
-    [notify, router]
+    [notify]
   );
 
   const value = useMemo<AppStoreContextValue>(

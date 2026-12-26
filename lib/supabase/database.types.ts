@@ -563,6 +563,29 @@ export type Database = {
           email_confirmed: boolean;
         }[];
       };
+      create_invoice_with_items: {
+        Args: {
+          p_client_id: string;
+          p_company_id: string;
+          p_deposit_amount?: number;
+          p_deposit_method?: string | null;
+          p_deposit_note?: string | null;
+          p_discount_total: number;
+          p_discount_type: string;
+          p_discount_value: number;
+          p_due_date: string;
+          p_is_delivered: boolean;
+          p_issue_date: string;
+          p_items: Json;
+          p_notes: string | null;
+          p_status: string;
+          p_subtotal: number;
+          p_tax_amount: number;
+          p_tax_rate: number;
+          p_total: number;
+        };
+        Returns: Json;
+      };
       dashboard_stats: {
         Args: { p_company_id: string };
         Returns: {
@@ -577,6 +600,27 @@ export type Database = {
       next_invoice_number: {
         Args: { p_company_id: string; p_year?: number };
         Returns: string;
+      };
+      update_invoice_with_items: {
+        Args: {
+          p_client_id: string;
+          p_company_id: string;
+          p_discount_total: number;
+          p_discount_type: string;
+          p_discount_value: number;
+          p_due_date: string;
+          p_invoice_id: string;
+          p_is_delivered: boolean;
+          p_issue_date: string;
+          p_items: Json;
+          p_notes: string | null;
+          p_status: string;
+          p_subtotal: number;
+          p_tax_amount: number;
+          p_tax_rate: number;
+          p_total: number;
+        };
+        Returns: Json;
       };
     };
     Enums: {

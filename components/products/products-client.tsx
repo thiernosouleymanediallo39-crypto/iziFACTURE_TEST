@@ -637,9 +637,10 @@ export function ProductsPageClient() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-11 items-center justify-center rounded-xl bg-[#111111] px-4 text-[13.5px] font-medium text-white transition-all hover:bg-[#27272A] active:scale-[0.97] sm:h-9.5 sm:rounded-lg sm:text-[13px] cursor-pointer"
+                  disabled={isSaving}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 text-[13.5px] font-medium text-white transition-all hover:bg-[#27272A] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-75 sm:h-9.5 sm:rounded-lg sm:text-[13px] cursor-pointer"
                 >
-                  Enregistrer
+                  {isSaving ? "Enregistrement…" : "Enregistrer"}
                 </button>
               </div>
             </form>

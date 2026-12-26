@@ -219,9 +219,52 @@ export function mapInvoiceRow(
 }
 
 /**
- * Vérifie l'utilisateur connecté via `getUser()` et résout son entreprise active (RLS).
+ * Vérifie l'utilisateur connecté via `getUser()` et résout son entreprise active
+ * en 1 seule requête jointe (`company_members` + `companies`).
  */
 export async function getActiveCompanyContext(): Promise<ActiveCompanyContext | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return null;
+  }
+
+  const { data: membership, error: memberError } = await supabase
+    .from("company_members")
+    .select("company_id, companies(*)")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (memberError || !membership) {
+    return null;
+  }
+
+  const rawCompany = membership.companies;
+  const companyRow = Array.isArray(rawCompany) ? rawCompany[0] : rawCompany;
+  if (!companyRow) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    companyId: companyRow.id,
+    companyRow,
+  };
+}
+
+/**
+ * Résout rapidement uniquement `userId` et `companyId` (évite de transférer toute la ligne `companies`).
+ */
+export async function getActiveCompanyId(): Promise<{
+  userId: string;
+  companyId: string;
+} | null> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -244,20 +287,9 @@ export async function getActiveCompanyContext(): Promise<ActiveCompanyContext | 
     return null;
   }
 
-  const { data: companyRow, error: companyError } = await supabase
-    .from("companies")
-    .select("*")
-    .eq("id", membership.company_id)
-    .single();
-
-  if (companyError || !companyRow) {
-    return null;
-  }
-
   return {
     userId: user.id,
-    companyId: companyRow.id,
-    companyRow,
+    companyId: membership.company_id,
   };
 }
 

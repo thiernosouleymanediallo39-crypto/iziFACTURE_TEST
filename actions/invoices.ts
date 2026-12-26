@@ -1,21 +1,31 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { rememberProductsAction } from "@/actions/products";
 import {
   getActiveCompanyContext,
+  getActiveCompanyId,
   loadInvoiceById,
+  mapInvoiceRow,
+  mapProductRow,
 } from "@/lib/data/workspace";
 import { computeInvoiceTotals, computeLineTotal } from "@/lib/invoice-math";
 import type { InvoiceDisplayStatus } from "@/lib/mock-dashboard-data";
-import type { Json } from "@/lib/supabase/database.types";
+import type { Json, Tables } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
-import type {
-  InvoiceFormPayload,
-  InvoiceRecord,
-  RememberedProduct,
+import {
+  normalizeText,
+  type InvoiceFormPayload,
+  type InvoiceRecord,
+  type RememberedProduct,
 } from "@/lib/types";
 import { invoiceSchema } from "@/lib/validation/schemas";
+
+interface FastInvoiceRpcPayload {
+  invoice: Tables<"invoices">;
+  items: Tables<"invoice_items">[];
+  payments: Tables<"payments">[];
+  products?: Tables<"products">[];
+}
 
 function displayStatusToDbFields(status: InvoiceDisplayStatus): {
   dbStatus: "draft" | "sent" | "paid" | "overdue" | "cancelled";
@@ -67,7 +77,7 @@ export async function createInvoiceAction(
   | { ok: true; invoice: InvoiceRecord; products?: RememberedProduct[] }
   | { ok: false; error: string }
 > {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
   }
@@ -95,19 +105,6 @@ export async function createInvoiceAction(
         parsed.error.issues[0]?.message ??
         "Veuillez vérifier les champs de la facture.",
     };
-  }
-
-  const supabase = await createClient();
-
-  const { data: client, error: clientError } = await supabase
-    .from("clients")
-    .select("*")
-    .eq("id", parsed.data.clientId)
-    .eq("company_id", ctx.companyId)
-    .single();
-
-  if (clientError || !client) {
-    return { ok: false, error: "Client introuvable." };
   }
 
   // Recalcul strict côté serveur (on ne fait jamais confiance aux totaux navigateur)
@@ -123,159 +120,77 @@ export async function createInvoiceAction(
       ? Math.min(Math.round(payload.initialDeposit.amount), totals.total)
       : 0;
 
-  const year = Number(parsed.data.issueDate.slice(0, 4)) || new Date().getFullYear();
-
-  const { data: invoiceNumber, error: seqError } = await supabase.rpc(
-    "next_invoice_number",
-    {
-      p_company_id: ctx.companyId,
-      p_year: year,
-    }
-  );
-
-  if (seqError || !invoiceNumber) {
-    return {
-      ok: false,
-      error: "Impossible d'attribuer le numéro séquentiel de facture.",
-    };
-  }
-
   const mapped = displayStatusToDbFields(payload.status);
   const isDelivered =
     depositAmount > 0 && payload.initialDeposit
       ? payload.initialDeposit.delivered
       : mapped.isDelivered;
 
-  const nowIso = new Date().toISOString();
+  const itemsJson: Json = parsed.data.items.map((line) => ({
+    description: line.description,
+    normalizedDescription: normalizeText(line.description),
+    quantity: line.quantity,
+    unitPrice: line.unitPrice,
+    lineTotal: computeLineTotal(line.quantity, line.unitPrice),
+  }));
 
-  const clientSnapshot: Json = {
-    name: client.name,
-    email: client.email,
-    phone: client.phone,
-    address: client.address,
-    contactName: client.contact_name,
-    type: client.type,
-  };
+  const supabase = await createClient();
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "create_invoice_with_items",
+    {
+      p_company_id: ctx.companyId,
+      p_client_id: parsed.data.clientId,
+      p_status: mapped.dbStatus,
+      p_is_delivered: isDelivered,
+      p_issue_date: parsed.data.issueDate,
+      p_due_date: parsed.data.dueDate,
+      p_tax_rate: totals.taxRate,
+      p_discount_type: totals.discountType,
+      p_discount_value: totals.discountValue,
+      p_subtotal: totals.subtotal,
+      p_discount_total: totals.discountTotal,
+      p_tax_amount: totals.taxAmount,
+      p_total: totals.total,
+      p_notes: parsed.data.notes || null,
+      p_items: itemsJson,
+      p_deposit_amount: depositAmount,
+      p_deposit_method:
+        depositAmount > 0 && payload.initialDeposit
+          ? payload.initialDeposit.method
+          : null,
+      p_deposit_note:
+        depositAmount > 0 && payload.initialDeposit
+          ? payload.initialDeposit.delivered
+            ? "Acompte reçu à la livraison"
+            : "Acompte reçu à la commande"
+          : null,
+    }
+  );
 
-  const companySnapshot: Json = {
-    name: ctx.companyRow.name,
-    legalForm: ctx.companyRow.legal_form,
-    email: ctx.companyRow.email,
-    phone: ctx.companyRow.phone,
-    address: ctx.companyRow.address,
-    city: ctx.companyRow.city,
-    country: ctx.companyRow.country,
-    taxIdLabel: ctx.companyRow.tax_id_label,
-    taxId: ctx.companyRow.tax_id,
-    rccm: ctx.companyRow.rccm,
-  };
-
-  const { data: createdInvoice, error: insertError } = await supabase
-    .from("invoices")
-    .insert({
-      company_id: ctx.companyId,
-      client_id: client.id,
-      number: invoiceNumber,
-      status: mapped.dbStatus,
-      is_delivered: isDelivered,
-      delivered_at: isDelivered ? nowIso : null,
-      issue_date: parsed.data.issueDate,
-      due_date: parsed.data.dueDate,
-      currency: ctx.companyRow.currency,
-      tax_rate: totals.taxRate,
-      discount_type: totals.discountType,
-      discount_value: totals.discountValue,
-      subtotal: totals.subtotal,
-      discount_total: totals.discountTotal,
-      tax_amount: totals.taxAmount,
-      total: totals.total,
-      amount_paid: 0,
-      notes: parsed.data.notes || null,
-      client_snapshot: clientSnapshot,
-      company_snapshot: companySnapshot,
-      sent_at: mapped.dbStatus !== "draft" ? nowIso : null,
-      created_by: ctx.userId,
-    })
-    .select("id")
-    .single();
-
-  if (insertError || !createdInvoice) {
+  if (rpcError || !rpcData) {
+    console.error("[invoices] create_invoice_with_items error:", rpcError?.message);
     return {
       ok: false,
       error: "Impossible d'enregistrer la facture en base de données.",
     };
   }
 
-  // Batch insert des lignes de facture
-  const itemRows = parsed.data.items.map((line, index) => ({
-    company_id: ctx.companyId,
-    invoice_id: createdInvoice.id,
-    position: index,
-    description: line.description,
-    quantity: line.quantity,
-    unit_price: line.unitPrice,
-    line_total: computeLineTotal(line.quantity, line.unitPrice),
-  }));
-
-  const { error: itemsError } = await supabase
-    .from("invoice_items")
-    .insert(itemRows);
-
-  if (itemsError) {
-    await supabase
-      .from("invoices")
-      .delete()
-      .eq("id", createdInvoice.id)
-      .eq("company_id", ctx.companyId);
-    return {
-      ok: false,
-      error: "Impossible d'enregistrer les lignes de la facture.",
-    };
-  }
-
-  // Acompte initial éventuel (le trigger Postgres met à jour amount_paid & status)
-  if (depositAmount > 0 && payload.initialDeposit) {
-    await supabase.from("payments").insert({
-      company_id: ctx.companyId,
-      invoice_id: createdInvoice.id,
-      amount: depositAmount,
-      method: payload.initialDeposit.method,
-      paid_on: parsed.data.issueDate,
-      note: payload.initialDeposit.delivered
-        ? "Acompte reçu à la livraison"
-        : "Acompte reçu à la commande",
-      created_by: ctx.userId,
-    });
-  }
-
-  await supabase.from("activity_log").insert({
-    company_id: ctx.companyId,
-    invoice_id: createdInvoice.id,
-    actor_id: ctx.userId,
-    action: mapped.dbStatus === "draft" ? "invoice_draft_created" : "invoice_created",
-    metadata: { number: invoiceNumber, total: totals.total },
-  });
-
-  const productsRes = await rememberProductsAction(
-    parsed.data.items.map((l) => ({
-      description: l.description,
-      unitPrice: l.unitPrice,
-    }))
+  const bundle = rpcData as unknown as FastInvoiceRpcPayload;
+  const hydrated = mapInvoiceRow(
+    bundle.invoice,
+    bundle.items ?? [],
+    bundle.payments ?? []
   );
-
-  const hydrated = await loadInvoiceById(ctx.companyId, createdInvoice.id);
-  if (!hydrated) {
-    return { ok: false, error: "Facture créée mais impossible de la recharger." };
-  }
 
   revalidatePath("/dashboard");
   revalidatePath("/invoices");
-  revalidatePath(`/clients/${client.id}`);
+  revalidatePath("/products");
+  revalidatePath(`/clients/${parsed.data.clientId}`);
 
   return {
     ok: true,
     invoice: hydrated,
-    products: productsRes.ok ? productsRes.products : undefined,
+    products: (bundle.products ?? []).map(mapProductRow),
   };
 }
 
@@ -286,7 +201,7 @@ export async function updateInvoiceAction(
   | { ok: true; invoice: InvoiceRecord; products?: RememberedProduct[] }
   | { ok: false; error: string }
 > {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
   }
@@ -316,131 +231,64 @@ export async function updateInvoiceAction(
     };
   }
 
-  const supabase = await createClient();
-
-  const [existingRes, clientRes] = await Promise.all([
-    supabase
-      .from("invoices")
-      .select("*")
-      .eq("id", id)
-      .eq("company_id", ctx.companyId)
-      .single(),
-    supabase
-      .from("clients")
-      .select("*")
-      .eq("id", parsed.data.clientId)
-      .eq("company_id", ctx.companyId)
-      .single(),
-  ]);
-
-  if (existingRes.error || !existingRes.data) {
-    return { ok: false, error: "Facture introuvable." };
-  }
-  if (clientRes.error || !clientRes.data) {
-    return { ok: false, error: "Client introuvable." };
-  }
-
   const totals = computeInvoiceTotals(parsed.data.items, parsed.data.taxRate, {
     type: parsed.data.discountType,
     value: parsed.data.discountValue,
   });
 
   const mapped = displayStatusToDbFields(payload.status);
-  const existingAmountPaid = Number(existingRes.data.amount_paid);
-  const finalDbStatus =
-    mapped.dbStatus !== "draft" &&
-    mapped.dbStatus !== "cancelled" &&
-    totals.total > 0 &&
-    existingAmountPaid >= totals.total
-      ? "paid"
-      : mapped.dbStatus;
+  const itemsJson: Json = parsed.data.items.map((line) => ({
+    description: line.description,
+    normalizedDescription: normalizeText(line.description),
+    quantity: line.quantity,
+    unitPrice: line.unitPrice,
+    lineTotal: computeLineTotal(line.quantity, line.unitPrice),
+  }));
 
-  const clientSnapshot: Json = {
-    name: clientRes.data.name,
-    email: clientRes.data.email,
-    phone: clientRes.data.phone,
-    address: clientRes.data.address,
-    contactName: clientRes.data.contact_name,
-    type: clientRes.data.type,
-  };
+  const supabase = await createClient();
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "update_invoice_with_items",
+    {
+      p_company_id: ctx.companyId,
+      p_invoice_id: id,
+      p_client_id: parsed.data.clientId,
+      p_status: mapped.dbStatus,
+      p_is_delivered: mapped.isDelivered,
+      p_issue_date: parsed.data.issueDate,
+      p_due_date: parsed.data.dueDate,
+      p_tax_rate: totals.taxRate,
+      p_discount_type: totals.discountType,
+      p_discount_value: totals.discountValue,
+      p_subtotal: totals.subtotal,
+      p_discount_total: totals.discountTotal,
+      p_tax_amount: totals.taxAmount,
+      p_total: totals.total,
+      p_notes: parsed.data.notes || null,
+      p_items: itemsJson,
+    }
+  );
 
-  const { error: updateError } = await supabase
-    .from("invoices")
-    .update({
-      client_id: clientRes.data.id,
-      status: finalDbStatus,
-      is_delivered: mapped.isDelivered,
-      delivered_at: mapped.isDelivered
-        ? existingRes.data.delivered_at ?? new Date().toISOString()
-        : null,
-      issue_date: parsed.data.issueDate,
-      due_date: parsed.data.dueDate,
-      tax_rate: totals.taxRate,
-      discount_type: totals.discountType,
-      discount_value: totals.discountValue,
-      subtotal: totals.subtotal,
-      discount_total: totals.discountTotal,
-      tax_amount: totals.taxAmount,
-      total: totals.total,
-      notes: parsed.data.notes || null,
-      client_snapshot: clientSnapshot,
-      sent_at:
-        finalDbStatus !== "draft"
-          ? existingRes.data.sent_at ?? new Date().toISOString()
-          : null,
-    })
-    .eq("id", id)
-    .eq("company_id", ctx.companyId);
-
-  if (updateError) {
+  if (rpcError || !rpcData) {
+    console.error("[invoices] update_invoice_with_items error:", rpcError?.message);
     return { ok: false, error: "Impossible de mettre à jour cette facture." };
   }
 
-  // Remplacement atomique des lignes
-  await supabase
-    .from("invoice_items")
-    .delete()
-    .eq("invoice_id", id)
-    .eq("company_id", ctx.companyId);
-
-  const itemRows = parsed.data.items.map((line, index) => ({
-    company_id: ctx.companyId,
-    invoice_id: id,
-    position: index,
-    description: line.description,
-    quantity: line.quantity,
-    unit_price: line.unitPrice,
-    line_total: computeLineTotal(line.quantity, line.unitPrice),
-  }));
-
-  const { error: itemsError } = await supabase
-    .from("invoice_items")
-    .insert(itemRows);
-
-  if (itemsError) {
-    return { ok: false, error: "Impossible de mettre à jour les lignes." };
-  }
-
-  const productsRes = await rememberProductsAction(
-    parsed.data.items.map((l) => ({
-      description: l.description,
-      unitPrice: l.unitPrice,
-    }))
+  const bundle = rpcData as unknown as FastInvoiceRpcPayload;
+  const hydrated = mapInvoiceRow(
+    bundle.invoice,
+    bundle.items ?? [],
+    bundle.payments ?? []
   );
-
-  const hydrated = await loadInvoiceById(ctx.companyId, id);
-  if (!hydrated) {
-    return { ok: false, error: "Facture introuvable après mise à jour." };
-  }
 
   revalidatePath("/dashboard");
   revalidatePath("/invoices");
+  revalidatePath("/products");
   revalidatePath(`/invoices/${id}`);
 
   return {
     ok: true,
     invoice: hydrated,
-    products: productsRes.ok ? productsRes.products : undefined,
+    products: (bundle.products ?? []).map(mapProductRow),
   };
 }
 

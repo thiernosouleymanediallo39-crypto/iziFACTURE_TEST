@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getActiveCompanyContext, mapProductRow } from "@/lib/data/workspace";
+import { getActiveCompanyId, mapProductRow } from "@/lib/data/workspace";
 import { createClient } from "@/lib/supabase/server";
 import {
   normalizeText,
@@ -15,7 +15,7 @@ export async function createProductAction(
 ): Promise<
   { ok: true; product: RememberedProduct } | { ok: false; error: string }
 > {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
   }
@@ -36,21 +36,6 @@ export async function createProductAction(
 
   const normalized = normalizeText(parsed.data.description);
   const supabase = await createClient();
-
-  const { data: existing } = await supabase
-    .from("products")
-    .select("id, description")
-    .eq("company_id", ctx.companyId)
-    .eq("normalized_description", normalized)
-    .is("archived_at", null)
-    .maybeSingle();
-
-  if (existing) {
-    return {
-      ok: false,
-      error: `Le produit « ${existing.description} » existe déjà dans votre catalogue.`,
-    };
-  }
 
   const { data: inserted, error } = await supabase
     .from("products")
@@ -67,6 +52,12 @@ export async function createProductAction(
     .single();
 
   if (error || !inserted) {
+    if (error?.code === "23505") {
+      return {
+        ok: false,
+        error: `Le produit « ${parsed.data.description} » existe déjà dans votre catalogue.`,
+      };
+    }
     return {
       ok: false,
       error: "Impossible d'ajouter ce produit au catalogue.",
@@ -83,7 +74,7 @@ export async function updateProductAction(
 ): Promise<
   { ok: true; product: RememberedProduct } | { ok: false; error: string }
 > {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
   }
@@ -105,22 +96,6 @@ export async function updateProductAction(
   const normalized = normalizeText(parsed.data.description);
   const supabase = await createClient();
 
-  const { data: duplicate } = await supabase
-    .from("products")
-    .select("id, description")
-    .eq("company_id", ctx.companyId)
-    .eq("normalized_description", normalized)
-    .is("archived_at", null)
-    .neq("id", id)
-    .maybeSingle();
-
-  if (duplicate) {
-    return {
-      ok: false,
-      error: `Un autre produit porte déjà le nom « ${duplicate.description} ».`,
-    };
-  }
-
   const { data: updated, error } = await supabase
     .from("products")
     .update({
@@ -136,6 +111,12 @@ export async function updateProductAction(
     .single();
 
   if (error || !updated) {
+    if (error?.code === "23505") {
+      return {
+        ok: false,
+        error: `Un autre produit porte déjà le nom « ${parsed.data.description} ».`,
+      };
+    }
     return {
       ok: false,
       error: "Impossible de mettre à jour ce produit.",
@@ -151,7 +132,7 @@ export async function rememberProductsAction(
 ): Promise<
   { ok: true; products: RememberedProduct[] } | { ok: false; error: string }
 > {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée." };
   }
@@ -266,7 +247,7 @@ export async function rememberProductsAction(
 export async function deleteProductAction(
   id: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const ctx = await getActiveCompanyContext();
+  const ctx = await getActiveCompanyId();
   if (!ctx) {
     return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
   }

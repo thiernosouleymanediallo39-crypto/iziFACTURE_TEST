@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Check,
   Eye,
+  Loader2,
   Plus,
   Save,
   Trash2,
@@ -419,6 +420,7 @@ function InvoiceFormInner({
         const res = await updateInvoice(existing.id, payload);
         if (!res.ok) {
           setErrorMessage(res.error);
+          setIsSubmitting(false);
           return;
         }
         router.push(`/invoices/${existing.id}`);
@@ -426,11 +428,13 @@ function InvoiceFormInner({
         const res = await addInvoice(payload);
         if (!res.ok) {
           setErrorMessage(res.error);
+          setIsSubmitting(false);
           return;
         }
         router.push(`/invoices/${res.invoice.id}`);
       }
-    } finally {
+    } catch {
+      setErrorMessage("Une erreur est survenue lors de l'enregistrement.");
       setIsSubmitting(false);
     }
   };
@@ -1277,8 +1281,9 @@ function InvoiceFormInner({
             <div className="mt-6 hidden items-center justify-end gap-2.5 sm:flex">
               <button
                 type="button"
-                onClick={() => submitInvoice("draft")}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 text-[13px] font-medium text-[#111827] transition-all duration-150 hover:bg-[#F9FAFB] active:scale-[0.97] cursor-pointer"
+                disabled={isSubmitting}
+                onClick={() => void submitInvoice("draft")}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 text-[13px] font-medium text-[#111827] transition-all duration-150 hover:bg-[#F9FAFB] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
                 <Save className="h-4 w-4 text-[#6B7280]" />
                 Sauvegarder comme brouillon
@@ -1286,17 +1291,18 @@ function InvoiceFormInner({
 
               <button
                 type="submit"
+                disabled={isSubmitting}
                 onPointerDown={() => setSaveCtaPressed(true)}
                 onPointerUp={() => setSaveCtaPressed(false)}
                 onPointerCancel={() => setSaveCtaPressed(false)}
                 onPointerLeave={() => setSaveCtaPressed(false)}
                 onClick={() => setSaveCtaTap((c) => c + 1)}
                 className={cn(
-                  "relative inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#111111] px-5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(17,24,39,0.18)] transition-all duration-150 hover:bg-[#27272A] cursor-pointer",
-                  saveCtaPressed && "scale-[0.96] bg-[#1F2937]"
+                  "relative inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#111111] px-5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(17,24,39,0.18)] transition-all duration-150 hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-80 cursor-pointer",
+                  saveCtaPressed && !isSubmitting && "scale-[0.96] bg-[#1F2937]"
                 )}
               >
-                {saveCtaTap > 0 && (
+                {saveCtaTap > 0 && !isSubmitting && (
                   <span
                     key={saveCtaTap}
                     aria-hidden="true"
@@ -1304,8 +1310,17 @@ function InvoiceFormInner({
                     className="animate-card-contour pointer-events-none absolute -inset-[1px] rounded-lg"
                   />
                 )}
-                <Check className="h-4 w-4 stroke-[2.25]" />
-                Enregistrer
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Enregistrement…
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-4 w-4 stroke-[2.25]" />
+                    Enregistrer
+                  </>
+                )}
               </button>
             </div>
           </Card>
@@ -1332,8 +1347,9 @@ function InvoiceFormInner({
           <div className="grid grid-cols-5 gap-2">
             <button
               type="button"
-              onClick={() => submitInvoice("draft")}
-              className="col-span-2 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-[13px] font-medium text-[#374151] transition-all duration-150 active:scale-[0.96] active:bg-[#F3F4F6] cursor-pointer"
+              disabled={isSubmitting}
+              onClick={() => void submitInvoice("draft")}
+              className="col-span-2 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-[13px] font-medium text-[#374151] transition-all duration-150 active:scale-[0.96] active:bg-[#F3F4F6] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
             >
               <Save className="h-4 w-4 text-[#6B7280]" />
               Brouillon
@@ -1341,17 +1357,18 @@ function InvoiceFormInner({
 
             <button
               type="submit"
+              disabled={isSubmitting}
               onPointerDown={() => setSaveCtaPressed(true)}
               onPointerUp={() => setSaveCtaPressed(false)}
               onPointerCancel={() => setSaveCtaPressed(false)}
               onPointerLeave={() => setSaveCtaPressed(false)}
               onClick={() => setSaveCtaTap((c) => c + 1)}
               className={cn(
-                "relative col-span-3 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 text-[14px] font-semibold text-white shadow-[0_4px_12px_rgba(17,24,39,0.22)] transition-all duration-150 cursor-pointer",
-                saveCtaPressed && "scale-[0.96] bg-[#1F2937]"
+                "relative col-span-3 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 text-[14px] font-semibold text-white shadow-[0_4px_12px_rgba(17,24,39,0.22)] transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-80 cursor-pointer",
+                saveCtaPressed && !isSubmitting && "scale-[0.96] bg-[#1F2937]"
               )}
             >
-              {saveCtaTap > 0 && (
+              {saveCtaTap > 0 && !isSubmitting && (
                 <span
                   key={`mob-${saveCtaTap}`}
                   aria-hidden="true"
@@ -1359,8 +1376,17 @@ function InvoiceFormInner({
                   className="animate-card-contour pointer-events-none absolute -inset-[1px] rounded-xl"
                 />
               )}
-              <Check className="h-4 w-4 stroke-[2.3]" />
-              Enregistrer
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Enregistrement…
+                </>
+              ) : (
+                <>
+                  <Check className="h-4 w-4 stroke-[2.3]" />
+                  Enregistrer
+                </>
+              )}
             </button>
           </div>
         </div>
