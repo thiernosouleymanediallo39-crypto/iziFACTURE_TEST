@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   NotionClientsIcon,
   NotionOverdueIcon,
@@ -19,6 +19,13 @@ import { useMockStore, type InvoiceRecord } from "@/lib/mock-store";
 
 type StatKey = "collected" | "pending" | "overdue" | "clients";
 
+const STAT_CONTOUR_RGB: Record<StatKey, string> = {
+  collected: "22, 163, 74",
+  pending: "217, 119, 6",
+  overdue: "220, 38, 38",
+  clients: "37, 99, 235",
+};
+
 let hasShownInitialDashboardSkeleton = false;
 
 export function DashboardClient() {
@@ -26,6 +33,8 @@ export function DashboardClient() {
   const currency = company.currency;
   const [isLoading, setIsLoading] = useState(!hasShownInitialDashboardSkeleton);
   const [selectedCard, setSelectedCard] = useState<StatKey | null>(null);
+  const [focusPulseKey, setFocusPulseKey] = useState(0);
+  const resultsSectionRef = useRef<HTMLElement>(null);
 
   // Affiche le Skeleton Loader au premier chargement, puis transition instantanée lors des retours
   useEffect(() => {
@@ -184,8 +193,21 @@ export function DashboardClient() {
     return <DashboardSkeleton />;
   }
 
+  const scrollToResults = () => {
+    window.requestAnimationFrame(() => {
+      const target = resultsSectionRef.current;
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   const toggleCard = (key: StatKey) => {
-    setSelectedCard((prev) => (prev === key ? null : key));
+    const nextKey = selectedCard === key ? null : key;
+    setSelectedCard(nextKey);
+    if (nextKey !== null) {
+      setFocusPulseKey((c) => c + 1);
+      scrollToResults();
+    }
   };
 
   const collectedCount = liveData.collectedInvoices.length;
@@ -218,10 +240,10 @@ export function DashboardClient() {
         {DEMO_USER.greeting}
       </h1>
 
-      {/* 4 cartes de statistiques cliquables filtrant le tableau ci-dessous */}
+      {/* 4 cartes de statistiques cliquables (grille 2×2 compacte sur mobile) */}
       <section
         aria-label="Indicateurs clés"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4"
       >
         <StatCard
           title="Total Encaissé"
@@ -266,7 +288,11 @@ export function DashboardClient() {
       </section>
 
       {/* Tableau dynamique : 5 dernières factures ou détail exact de la carte sélectionnée */}
-      <section aria-label={tableView.title}>
+      <section
+        ref={resultsSectionRef}
+        aria-label={tableView.title}
+        className="scroll-mt-32 sm:scroll-mt-24"
+      >
         <RecentInvoicesTable
           invoices={tableView.invoices}
           mode={tableView.mode}
@@ -276,6 +302,10 @@ export function DashboardClient() {
           totalSummaryAmount={tableView.totalSummaryAmount}
           actionHref={tableView.actionHref}
           actionLabel={tableView.actionLabel}
+          focusPulseKey={focusPulseKey}
+          focusContourRgb={
+            selectedCard ? STAT_CONTOUR_RGB[selectedCard] : "17, 24, 39"
+          }
           onResetFilter={() => setSelectedCard(null)}
         />
       </section>

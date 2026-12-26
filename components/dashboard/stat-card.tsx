@@ -98,7 +98,7 @@ export function StatCard({
       }}
       style={{ "--contour-rgb": styles.contourRgb } as CSSProperties}
       className={cn(
-        "group relative cursor-pointer select-none bg-white px-4.5 py-4 shadow-none transition-all duration-150 sm:px-5 sm:py-4.5",
+        "group relative flex h-full cursor-pointer select-none flex-col justify-between bg-white px-3.5 py-3.5 shadow-none transition-all duration-150 sm:px-5 sm:py-4.5",
         selected
           ? styles.activeBorder
           : cn("border-[#E5E7EB]", styles.hoverBorder),
@@ -115,31 +115,35 @@ export function StatCard({
         />
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[13px] font-medium text-[#525866]">{title}</span>
+      <div className="flex items-start justify-between gap-2 sm:items-center sm:gap-3">
+        <span className="text-[12px] font-medium leading-tight text-[#525866] sm:text-[13px]">
+          {title}
+        </span>
         <span
           key={tapCount > 0 ? `icon-${tapCount}` : "icon-idle"}
           className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] transition-transform duration-150 group-hover:scale-105",
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8",
             styles.iconBox,
             isPressed && "scale-90",
             tapCount > 0 && "animate-icon-tap"
           )}
         >
-          <Icon className="h-[18px] w-[18px]" />
+          <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
         </span>
       </div>
 
       <p
         className={cn(
-          "mt-4 text-[21px] font-bold tracking-[-0.025em] tabular-nums sm:mt-4.5 sm:text-[22px] xl:text-[23px]",
+          "mt-3 break-words text-[17px] font-bold leading-tight tracking-[-0.025em] tabular-nums sm:mt-4.5 sm:text-[22px] xl:text-[23px]",
           highlightDanger ? "text-[#B91C1C]" : "text-[#111827]"
         )}
       >
         {value}
       </p>
 
-      <p className="mt-1.5 text-[12px] text-[#717784]">{subtitle}</p>
+      <p className="mt-1.5 text-[11px] leading-snug text-[#717784] sm:text-[12px]">
+        {subtitle}
+      </p>
     </Card>
   );
 }

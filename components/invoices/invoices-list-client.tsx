@@ -221,7 +221,7 @@ export function InvoicesListClient() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <button
             type="button"
             disabled={filteredInvoices.length === 0}
@@ -232,7 +232,7 @@ export function InvoicesListClient() {
                 "info"
               );
             }}
-            className="inline-flex h-9.5 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[13px] font-medium text-[#111827] transition-all duration-150 hover:border-[#D1D5DB] hover:bg-[#F9FAFB] active:scale-[0.97] disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13px] font-medium text-[#111827] transition-all duration-150 hover:border-[#D1D5DB] hover:bg-[#F9FAFB] active:scale-[0.97] disabled:opacity-50 sm:h-9.5 sm:px-3.5 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 text-[#4B5563]" />
             Exporter CSV
@@ -240,7 +240,7 @@ export function InvoicesListClient() {
 
           <Link
             href="/invoices/new"
-            className="group inline-flex h-9.5 w-fit items-center gap-2 rounded-lg bg-[#111111] px-4 text-[13px] font-medium text-white transition-all duration-150 hover:bg-[#27272A] active:scale-[0.97]"
+            className="group inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#111111] px-3 text-[13px] font-medium text-white transition-all duration-150 hover:bg-[#27272A] active:scale-[0.97] sm:h-9.5 sm:w-fit sm:px-4"
           >
             <Plus className="h-4 w-4 transition-transform duration-150 group-hover:rotate-90" />
             Nouvelle facture
@@ -252,11 +252,11 @@ export function InvoicesListClient() {
       <Card className="overflow-hidden border-[#E5E7EB] bg-white shadow-none">
         {/* Barre de filtres & recherche par client */}
         <div className="flex flex-col gap-3 border-b border-[#EFEFF2] px-4.5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-          {/* Filtres par statut */}
+          {/* Filtres par statut (défilement horizontal tactile sur mobile) */}
           <div
             role="tablist"
             aria-label="Filtrer les factures par statut"
-            className="flex flex-wrap items-center gap-1.5"
+            className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
           >
             {STATUS_FILTERS.map((tab) => {
               const active = statusFilter === tab.key;
@@ -268,7 +268,7 @@ export function InvoicesListClient() {
                   aria-selected={active}
                   onClick={() => setStatusFilter(tab.key)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 active:scale-[0.96] cursor-pointer",
+                    "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 active:scale-[0.96] cursor-pointer",
                     active
                       ? "bg-[#111111] text-white shadow-[0_1px_2px_rgba(0,0,0,0.14)]"
                       : "bg-[#F3F4F6] text-[#525866] hover:bg-[#E5E7EB]/80 hover:text-[#111827]"
@@ -335,7 +335,7 @@ export function InvoicesListClient() {
               placeholder="Rechercher par nom de client..."
               aria-label="Rechercher par nom de client"
               className={cn(
-                "h-9.5 w-full rounded-xl border pl-10 pr-8 text-[13px] text-[#111827] placeholder:text-[#9CA3AF] transition-all focus:outline-none",
+                "h-10 w-full rounded-xl border pl-10 pr-8 text-[16px] text-[#111827] placeholder:text-[#9CA3AF] transition-all focus:outline-none sm:h-9.5 sm:text-[13px]",
                 searchFocused
                   ? "border-[#111827]/30 bg-white"
                   : "border-[#E5E7EB] bg-[#F8F9FA] hover:border-[#D1D5DB] hover:bg-white"

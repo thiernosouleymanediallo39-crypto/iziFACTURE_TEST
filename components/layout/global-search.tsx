@@ -783,7 +783,7 @@ export function GlobalSearchBar() {
           placeholder={scopeCopy.placeholder}
           aria-label={scopeCopy.ariaLabel}
           className={cn(
-            "h-10 w-full rounded-xl border pl-10.5 pr-12 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] transition-all duration-200 focus:outline-none sm:h-9.5 sm:text-[13px]",
+            "h-10 w-full rounded-xl border pl-10.5 pr-12 text-[16px] text-[#111827] placeholder:text-[#9CA3AF] transition-all duration-200 focus:outline-none sm:h-9.5 sm:text-[13px]",
             focused
               ? "border-[#111827]/30 bg-white"
               : "border-[#E5E7EB] bg-[#F8F9FA] hover:border-[#D1D5DB] hover:bg-white"

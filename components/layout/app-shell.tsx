@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Menu } from "lucide-react";
+import { Menu, Plus } from "lucide-react";
 import { SidebarContent } from "@/components/layout/sidebar";
 import { GlobalSearchBar } from "@/components/layout/global-search";
 import { SearchProvider } from "@/components/layout/search-context";
@@ -99,6 +99,14 @@ function AppShellInner({ children, user }: AppShellProps) {
                   <BrandLogo />
                 </Link>
               </div>
+
+              <Link
+                href="/invoices/new"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#111111] px-3 text-[12.5px] font-medium text-white transition-all duration-150 hover:bg-[#27272A] active:scale-[0.96]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Facture
+              </Link>
             </div>
 
             {/* Recherche globale intelligente (Clients, Factures, Produits) */}

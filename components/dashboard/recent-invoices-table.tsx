@@ -39,6 +39,8 @@ interface RecentInvoicesTableProps {
   actionHref?: string;
   actionLabel?: string;
   onResetFilter?: () => void;
+  focusPulseKey?: number;
+  focusContourRgb?: string;
 }
 
 function getDisplayedAmountInfo(
@@ -208,6 +210,8 @@ export function RecentInvoicesTable({
   actionHref = "/invoices",
   actionLabel = "Tout voir",
   onResetFilter,
+  focusPulseKey = 0,
+  focusContourRgb = "17, 24, 39",
 }: RecentInvoicesTableProps) {
   const router = useRouter();
   const { company } = useMockStore();
@@ -244,11 +248,11 @@ export function RecentInvoicesTable({
       onClick={() => setCardTapCount((c) => c + 1)}
       className="relative border-[#E5E7EB] bg-white shadow-none transition-colors duration-200 hover:border-[#D5D9E0]"
     >
-      {cardTapCount > 0 && (
+      {(cardTapCount > 0 || focusPulseKey > 0) && (
         <span
-          key={cardTapCount}
+          key={`${focusPulseKey}-${cardTapCount}`}
           aria-hidden="true"
-          style={{ "--contour-rgb": "17, 24, 39" } as CSSProperties}
+          style={{ "--contour-rgb": focusContourRgb } as CSSProperties}
           className="animate-card-contour pointer-events-none absolute -inset-[1px] rounded-xl"
         />
       )}
