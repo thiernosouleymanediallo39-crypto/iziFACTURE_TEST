@@ -708,7 +708,7 @@ function InvoiceFormInner({
                   id="invoice-client"
                   value={clientId}
                   onChange={(e) => setClientId(e.target.value)}
-                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13.5px] text-[#111827] transition-colors focus:border-[#111827]/40 focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[16px] text-[#111827] transition-colors focus:border-[#111827]/40 focus:outline-none sm:text-[13.5px]"
                 >
                   <option value="" disabled>
                     Sélectionner un client...
@@ -759,7 +759,7 @@ function InvoiceFormInner({
                   type="date"
                   value={issueDate}
                   onChange={(e) => setIssueDate(e.target.value)}
-                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13.5px] text-[#111827] tabular-nums transition-colors focus:border-[#111827]/40 focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[16px] text-[#111827] tabular-nums transition-colors focus:border-[#111827]/40 focus:outline-none sm:text-[13.5px]"
                 />
               </div>
 
@@ -777,7 +777,7 @@ function InvoiceFormInner({
                   value={dueDate}
                   min={issueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13.5px] text-[#111827] tabular-nums transition-colors focus:border-[#111827]/40 focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[16px] text-[#111827] tabular-nums transition-colors focus:border-[#111827]/40 focus:outline-none sm:text-[13.5px]"
                 />
               </div>
             </div>
@@ -886,7 +886,7 @@ function InvoiceFormInner({
                               })
                             }
                             placeholder="1"
-                            className="h-9.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-2.5 text-[13px] text-[#111827] tabular-nums focus:border-[#111827]/40 focus:outline-none"
+                            className="h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-2.5 text-[16px] text-[#111827] tabular-nums focus:border-[#111827]/40 focus:outline-none sm:h-9.5 sm:text-[13px]"
                           />
                         </div>
 
@@ -924,7 +924,7 @@ function InvoiceFormInner({
                               updateLine(line.id, { unitPrice: numeric })
                             }
                             placeholder="0"
-                            inputClassName="h-9.5 px-2.5 text-[15px] font-normal sm:text-[13px]"
+                            inputClassName="h-10 px-2.5 text-[16px] font-normal sm:h-9.5 sm:text-[13px]"
                           />
                         </div>
                       </div>
@@ -955,11 +955,11 @@ function InvoiceFormInner({
                 );
               })}
 
-              {/* Bouton ajouter une ligne */}
+              {/* Bouton ajouter une ligne (sans focus/zoom automatique sur mobile) */}
               <button
                 type="button"
-                onClick={() => addLine(true)}
-                className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D1D5DB] bg-[#FAFAFA] text-[13px] font-medium text-[#374151] transition-all duration-150 hover:border-[#111827]/40 hover:bg-white hover:text-[#111827] active:scale-[0.985] cursor-pointer"
+                onClick={() => addLine(false)}
+                className="mt-2 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D1D5DB] bg-[#FAFAFA] text-[13px] font-medium text-[#374151] transition-all duration-150 hover:border-[#111827]/40 hover:bg-white hover:text-[#111827] active:scale-[0.985] sm:h-9 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 Ajouter une ligne
@@ -1016,7 +1016,7 @@ function InvoiceFormInner({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Ex: Paiement accepté par Wave, Orange Money ou virement bancaire."
-                className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-[13px] text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#111827]/40 focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-[16px] text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#111827]/40 focus:outline-none sm:text-[13px]"
               />
             </div>
           </Card>

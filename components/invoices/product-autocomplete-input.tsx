@@ -194,7 +194,7 @@ export function ProductAutocompleteInput({
           }
         }}
         placeholder={placeholder}
-        className="h-9.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13px] text-[#111827] placeholder:text-[#9CA3AF] transition-colors focus:border-[#111827]/40 focus:outline-none"
+        className="h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[16px] text-[#111827] placeholder:text-[#9CA3AF] transition-colors focus:border-[#111827]/40 focus:outline-none sm:h-9.5 sm:text-[13px]"
       />
 
       {showDropdown && (
