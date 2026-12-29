@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  INSUFFICIENT_CREDITS_MESSAGE,
+  isInsufficientCreditsError,
+} from "@/lib/credits";
+import {
   getActiveCompanyContext,
   loadInvoiceById,
 } from "@/lib/data/workspace";
@@ -66,6 +70,24 @@ export async function recordPaymentAction(
     };
   }
 
+  // Encaisser un brouillon l'émet : on le fait d'abord, car le débit des crédits
+  // peut être refusé et le paiement ne doit alors pas être enregistré.
+  if (invoice.status === "draft") {
+    const { error: issueError } = await supabase
+      .from("invoices")
+      .update({ status: "sent", sent_at: new Date().toISOString() })
+      .eq("id", invoiceId)
+      .eq("company_id", ctx.companyId);
+    if (issueError) {
+      return {
+        ok: false,
+        error: isInsufficientCreditsError(issueError)
+          ? INSUFFICIENT_CREDITS_MESSAGE
+          : "Impossible d'émettre cette facture.",
+      };
+    }
+  }
+
   // Le trigger Postgres `payments_sync_invoice_totals` recalcule amount_paid & status
   const { error: insertError } = await supabase.from("payments").insert({
     company_id: ctx.companyId,
@@ -92,12 +114,6 @@ export async function recordPaymentAction(
       delivered_at: payload.delivered
         ? invoice.delivered_at ?? nowIso
         : null,
-      status:
-        invoice.status === "draft"
-          ? parsed.data.amount >= remaining
-            ? "paid"
-            : "sent"
-          : undefined,
     })
     .eq("id", invoiceId)
     .eq("company_id", ctx.companyId);

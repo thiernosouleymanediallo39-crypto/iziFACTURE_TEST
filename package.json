@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "maketou:check": "node scripts/check-maketou.mjs"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.2",

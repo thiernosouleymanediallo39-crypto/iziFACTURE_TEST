@@ -303,8 +303,14 @@ export async function loadWorkspaceData(): Promise<WorkspaceData | null> {
   const supabase = await createClient();
   const { companyId, companyRow } = ctx;
 
-  const [clientsRes, productsRes, invoicesRes, itemsRes, paymentsRes] =
-    await Promise.all([
+  const [
+    clientsRes,
+    productsRes,
+    invoicesRes,
+    itemsRes,
+    paymentsRes,
+    creditsRes,
+  ] = await Promise.all([
       supabase
         .from("clients")
         .select("*")
@@ -332,7 +338,18 @@ export async function loadWorkspaceData(): Promise<WorkspaceData | null> {
         .select("*")
         .eq("company_id", companyId)
         .order("paid_on", { ascending: true }),
+      supabase
+        .from("company_credits")
+        .select("balance, subscription_until")
+        .eq("company_id", companyId)
+        .maybeSingle(),
     ]);
+
+  if (creditsRes.error) {
+    console.error("[credits] lecture du solde:", creditsRes.error.message);
+  }
+
+  const subscriptionUntil = creditsRes.data?.subscription_until ?? null;
 
   const clientRows = clientsRes.data ?? [];
   const productRows = productsRes.data ?? [];
@@ -366,6 +383,11 @@ export async function loadWorkspaceData(): Promise<WorkspaceData | null> {
     company: mapCompanyRow(companyRow, logoUrl) ?? DEFAULT_COMPANY_SETTINGS,
     clients: clientRows.map(mapClientRow),
     savedProducts: productRows.map(mapProductRow),
+    credits: creditsRes.data?.balance ?? 0,
+    subscriptionUntil:
+      subscriptionUntil && Date.parse(subscriptionUntil) > Date.now()
+        ? subscriptionUntil
+        : null,
     invoices: invoiceRows.map((inv) =>
       mapInvoiceRow(
         inv,

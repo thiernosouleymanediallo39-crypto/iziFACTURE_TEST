@@ -21,6 +21,7 @@ import {
   NotionPackageIcon,
   NotionSettingsIcon,
   NotionUsersIcon,
+  NotionWalletIcon,
 } from "@/components/ui/notion-icons";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { useMockStore } from "@/lib/mock-store";
@@ -31,7 +32,7 @@ interface NavItem {
   label: string;
   href: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  countKey?: "invoices" | "products";
+  countKey?: "invoices" | "products" | "credits";
 }
 
 const MENU_NAV: NavItem[] = [
@@ -48,6 +49,12 @@ const MENU_NAV: NavItem[] = [
     href: "/products",
     icon: NotionPackageIcon,
     countKey: "products",
+  },
+  {
+    label: "Crédits",
+    href: "/credits",
+    icon: NotionWalletIcon,
+    countKey: "credits",
   },
 ];
 
@@ -70,7 +77,8 @@ export function SidebarContent({
   onClose,
 }: SidebarContentProps) {
   const pathname = usePathname();
-  const { invoices, savedProducts, company } = useMockStore();
+  const { invoices, savedProducts, company, credits, subscriptionUntil } =
+    useMockStore();
   const [isSigningOut, startSignOutTransition] = useTransition();
   const displayName = user?.fullName || "Koto Thierno";
   const displayEmail = user?.email || "koto@izifacture.sn";
@@ -116,6 +124,12 @@ export function SidebarContent({
   const handleNavClick = (href: string) => {
     setTapState((prev) => ({ href, count: prev.count + 1 }));
     onNavigate?.();
+  };
+
+  const navCounts = {
+    invoices: invoices.length,
+    products: savedProducts.length,
+    credits: subscriptionUntil ? "Illimité" : credits,
   };
 
   const renderNavList = (items: NavItem[]) => (
@@ -186,9 +200,7 @@ export function SidebarContent({
                       : "bg-[#F3F4F6] text-[#6B7280] group-hover:bg-white"
                   )}
                 >
-                  {item.countKey === "invoices"
-                    ? invoices.length
-                    : savedProducts.length}
+                  {navCounts[item.countKey]}
                 </span>
               )}
             </Link>

@@ -28,6 +28,8 @@ export function buildWhatsAppMessage(
   company: CompanySettings,
   options?: {
     includePdfMention?: boolean;
+    /** Lien public du PDF : WhatsApp ne permet pas de joindre un fichier par lien. */
+    pdfUrl?: string;
     priorBalance?: ClientPriorBalanceSummary;
   }
 ): string {
@@ -38,7 +40,7 @@ export function buildWhatsAppMessage(
   const lines: string[] = [
     `Bonjour ${invoice.clientName},`,
     "",
-    options?.includePdfMention
+    options?.includePdfMention && !options.pdfUrl
       ? `Veuillez trouver ci-joint votre facture *${invoice.number}* au format PDF, émise par *${company.name}* :`
       : `Voici le récapitulatif de votre facture *${invoice.number}* émise par *${company.name}* :`,
     `• Date d'émission : ${formatDateDMY(invoice.issueDate)}`,
@@ -54,6 +56,10 @@ export function buildWhatsAppMessage(
     lines.push(
       `• *Reste à payer sur cette facture : ${formatMoney(invoice.remainingAmount, company.currency)}*`
     );
+  }
+
+  if (options?.pdfUrl) {
+    lines.push("", "📄 *Votre facture en PDF :*", options.pdfUrl);
   }
 
   if (hasPrior && prior) {
@@ -91,6 +97,8 @@ export function buildWhatsAppInvoiceUrl(
   company: CompanySettings,
   options?: {
     includePdfMention?: boolean;
+    /** Lien public du PDF : WhatsApp ne permet pas de joindre un fichier par lien. */
+    pdfUrl?: string;
     priorBalance?: ClientPriorBalanceSummary;
   }
 ): string {

@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BrandLogo } from "@/components/ui/logo";
+import { InvoiceCreditNotice } from "@/components/credits/invoice-credit-notice";
 import { StatusBadge } from "@/components/invoices/status-badge";
 import { ProductAutocompleteInput } from "@/components/invoices/product-autocomplete-input";
 import {
@@ -111,6 +112,8 @@ function InvoiceFormInner({
     invoices,
     savedProducts,
     company,
+    credits,
+    subscriptionUntil,
     rememberProduct,
     addInvoice,
     updateInvoice,
@@ -673,6 +676,13 @@ function InvoiceFormInner({
             showPreview ? "xl:col-span-7" : "xl:col-span-12"
           )}
         >
+          {(!isEditing || existing?.status === "draft") && (
+            <InvoiceCreditNotice
+              credits={credits}
+              subscriptionUntil={subscriptionUntil}
+            />
+          )}
+
           {errorMessage && (
             <div
               role="alert"

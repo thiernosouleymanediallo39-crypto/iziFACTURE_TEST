@@ -11,6 +11,7 @@ import {
   Share2,
   X,
 } from "lucide-react";
+import { shareInvoicePdfAction } from "@/actions/invoice-pdf";
 import {
   generateInvoicePdfFile,
   triggerBlobDownload,
@@ -59,6 +60,7 @@ function WhatsAppShareDialogInner({
   onNotify,
 }: Omit<WhatsAppShareDialogProps, "open">) {
   const [pdfData, setPdfData] = useState<GeneratedInvoicePdf | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | undefined>();
   const [generating, setGenerating] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [canNativeSharePdf, setCanNativeSharePdf] = useState(false);
@@ -68,7 +70,7 @@ function WhatsAppShareDialogInner({
     let cancelled = false;
 
     generateInvoicePdfFile(invoice, company, priorBalance)
-      .then((result) => {
+      .then(async (result) => {
         if (cancelled) return;
         setPdfData(result);
         const supportsFileShare =
@@ -77,6 +79,14 @@ function WhatsAppShareDialogInner({
           typeof navigator.canShare === "function" &&
           navigator.canShare({ files: [result.file] });
         setCanNativeSharePdf(supportsFileShare);
+
+        // Le lien doit être prêt avant le clic : sans lui, on retombe sur le
+        // téléchargement du PDF à joindre à la main.
+        const formData = new FormData();
+        formData.set("invoiceId", invoice.id);
+        formData.set("file", result.file);
+        const shared = await shareInvoicePdfAction(formData).catch(() => null);
+        if (!cancelled && shared?.ok) setPdfUrl(shared.url);
       })
       .catch(() => {
         if (cancelled) return;
@@ -102,6 +112,7 @@ function WhatsAppShareDialogInner({
 
   const messageText = buildWhatsAppMessage(invoice, company, {
     includePdfMention: true,
+    pdfUrl,
     priorBalance,
   });
 
@@ -118,24 +129,27 @@ function WhatsAppShareDialogInner({
       onClose();
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") return;
-      handleDownloadAndOpenWhatsApp();
+      handleOpenWhatsApp();
     }
   };
 
-  // Fallback universel (PC & HTTP local) : télécharge le PDF et ouvre directement WhatsApp sur le client
-  const handleDownloadAndOpenWhatsApp = () => {
-    if (pdfData) {
+  // Ouvre la discussion du client. Sans lien, télécharge le PDF à joindre à la main.
+  const handleOpenWhatsApp = () => {
+    if (pdfData && !pdfUrl) {
       triggerBlobDownload(pdfData.blob, pdfData.fileName);
     }
     const url = buildWhatsAppInvoiceUrl(invoice, company, {
       includePdfMention: true,
+      pdfUrl,
       priorBalance,
     });
     window.open(url, "_blank", "noopener,noreferrer");
     onNotify(
-      pdfData
-        ? `${pdfData.fileName} téléchargé — joignez-le dans WhatsApp.`
-        : "Ouverture de WhatsApp..."
+      pdfUrl
+        ? "WhatsApp ouvert : le message contient le lien du PDF."
+        : pdfData
+          ? `${pdfData.fileName} téléchargé — joignez-le dans WhatsApp.`
+          : "Ouverture de WhatsApp..."
     );
     onClose();
   };
@@ -219,7 +233,7 @@ function WhatsAppShareDialogInner({
                 </p>
                 <p className="text-[12px] text-[#6B7280]">
                   {generating
-                    ? "Génération du PDF en cours..."
+                    ? "Préparation du PDF en cours..."
                     : error
                       ? error
                       : pdfData
@@ -275,27 +289,26 @@ function WhatsAppShareDialogInner({
 
           {/* Explication claire selon l'appareil */}
           <p className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#4B5563]">
-            {canNativeSharePdf ? (
+            {generating ? (
+              "Préparation du lien de la facture…"
+            ) : pdfUrl ? (
               <>
-                Votre appareil supporte le partage direct : appuyez sur le
-                bouton vert ci-dessous puis choisissez{" "}
+                Le message contient un{" "}
                 <strong className="font-semibold text-[#111827]">
-                  WhatsApp
+                  lien vers le PDF
                 </strong>{" "}
-                pour envoyer directement le fichier PDF.
+                : votre client l&apos;ouvre d&apos;un simple clic, sans se
+                connecter. Toute personne qui reçoit ce lien peut voir la
+                facture.
               </>
             ) : (
               <>
-                WhatsApp Web / Desktop ne permet pas de joindre un fichier via
-                un lien : le clic ci-dessous{" "}
+                Le lien du PDF n&apos;a pas pu être créé : le bouton ci-dessous{" "}
                 <strong className="font-semibold text-[#111827]">
                   télécharge le PDF
                 </strong>{" "}
-                et{" "}
-                <strong className="font-semibold text-[#111827]">
-                  ouvre la conversation du client
-                </strong>
-                . Il suffit ensuite de glisser le fichier (ou 📎 → Document).
+                et ouvre la conversation du client. Joignez ensuite le fichier
+                (📎 → Document).
               </>
             )}
           </p>
@@ -303,31 +316,29 @@ function WhatsAppShareDialogInner({
 
         {/* Actions */}
         <div className="flex flex-col gap-2 border-t border-[#F1F2F5] bg-[#FAFAFA] px-5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+          <button
+            type="button"
+            disabled={generating || !pdfData}
+            onClick={handleOpenWhatsApp}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#15803D] px-4 text-[13.5px] font-semibold text-white shadow-[0_3px_10px_rgba(21,128,61,0.22)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+          >
+            <MessageCircle className="h-4 w-4" />
+            {generating || pdfUrl
+              ? "Envoyer sur WhatsApp"
+              : "Télécharger le PDF et ouvrir WhatsApp"}
+          </button>
+
           {canNativeSharePdf && (
             <button
               type="button"
               disabled={generating || !pdfData}
               onClick={handleNativeSharePdf}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#15803D] px-4 text-[13.5px] font-semibold text-white shadow-[0_3px_10px_rgba(21,128,61,0.22)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-4 text-[13px] font-medium text-[#111827] transition-all hover:bg-[#F9FAFB] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
             >
               <Share2 className="h-4 w-4" />
-              Partager le PDF directement sur WhatsApp
+              Partager le fichier PDF
             </button>
           )}
-
-          <button
-            type="button"
-            disabled={generating || !pdfData}
-            onClick={handleDownloadAndOpenWhatsApp}
-            className={
-              canNativeSharePdf
-                ? "inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-4 text-[13px] font-medium text-[#111827] transition-all hover:bg-[#F9FAFB] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-                : "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#15803D] px-4 text-[13.5px] font-semibold text-white shadow-[0_3px_10px_rgba(21,128,61,0.22)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-            }
-          >
-            <MessageCircle className="h-4 w-4" />
-            Télécharger le PDF &amp; ouvrir WhatsApp
-          </button>
         </div>
       </div>
     </div>

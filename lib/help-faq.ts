@@ -160,8 +160,8 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Envoyer le PDF au client sur WhatsApp",
         detail:
-          "Cliquez sur le bouton vert « WhatsApp » : IziFacture génère automatiquement le fichier PDF avec le récapitulatif des acomptes et du solde restant. Sur mobile, le partage natif joint directement le PDF ; sur ordinateur, le PDF se télécharge pendant que WhatsApp s'ouvre avec le message prêt.",
-        actionHint: "Détail facture → WhatsApp → Partager / Télécharger PDF",
+          "Cliquez sur le bouton vert « WhatsApp » : IziFacture génère automatiquement le fichier PDF avec le récapitulatif des acomptes et du solde restant. WhatsApp s'ouvre sur la discussion du client avec un message prêt, qui contient le lien pour ouvrir le PDF.",
+        actionHint: "Détail facture → WhatsApp → Envoyer sur WhatsApp",
       },
       {
         title: "Exporter votre suivi pour la comptabilité (CSV)",
@@ -259,7 +259,7 @@ export const HELP_FAQ_ITEMS: HelpFaqItem[] = [
     category: "Partage",
     question: "Comment envoyer une facture au format PDF par WhatsApp ?",
     answer:
-      "Ouvrez la facture puis cliquez sur le bouton vert « WhatsApp ». Sur téléphone compatible, le partage natif joint directement le fichier PDF dans la conversation WhatsApp du client. Sur ordinateur (WhatsApp Web / Desktop), cliquez sur « Télécharger le PDF + Ouvrir WhatsApp » : le PDF est enregistré puis la discussion s'ouvre avec le message pré-rempli.",
+      "Ouvrez la facture puis cliquez sur le bouton vert « WhatsApp ». Cliquez ensuite sur « Envoyer sur WhatsApp » : la discussion du client s'ouvre avec un message prêt, qui contient le lien pour ouvrir le PDF sans se connecter. Sur un appareil compatible, « Partager le fichier PDF » permet aussi d'envoyer le fichier lui-même.",
     keywords: "whatsapp pdf partager envoyer fichier telephone ordinateur",
   },
   {

@@ -123,6 +123,155 @@ export type Database = {
           },
         ];
       };
+      company_credits: {
+        Row: {
+          balance: number;
+          company_id: string;
+          subscription_until: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          balance?: number;
+          company_id: string;
+          subscription_until?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          balance?: number;
+          company_id?: string;
+          subscription_until?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "company_credits_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: true;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      credit_purchases: {
+        Row: {
+          amount: number;
+          company_id: string;
+          completed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          credits: number;
+          currency: string;
+          failure_reason: string | null;
+          id: string;
+          last_checked_at: string | null;
+          pack_id: string;
+          provider_transaction_id: string | null;
+          status: string;
+          subscription_days: number | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          company_id: string;
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          credits: number;
+          currency?: string;
+          failure_reason?: string | null;
+          id?: string;
+          last_checked_at?: string | null;
+          pack_id: string;
+          provider_transaction_id?: string | null;
+          status?: string;
+          subscription_days?: number | null;
+          updated_at?: string;
+        };
+        Update: {
+          amount?: number;
+          company_id?: string;
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          credits?: number;
+          currency?: string;
+          failure_reason?: string | null;
+          id?: string;
+          last_checked_at?: string | null;
+          pack_id?: string;
+          provider_transaction_id?: string | null;
+          status?: string;
+          subscription_days?: number | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "credit_purchases_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      credit_transactions: {
+        Row: {
+          amount: number;
+          balance_after: number;
+          company_id: string;
+          created_at: string;
+          id: string;
+          invoice_id: string | null;
+          kind: string;
+          purchase_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          balance_after: number;
+          company_id: string;
+          created_at?: string;
+          id?: string;
+          invoice_id?: string | null;
+          kind: string;
+          purchase_id?: string | null;
+        };
+        Update: {
+          amount?: number;
+          balance_after?: number;
+          company_id?: string;
+          created_at?: string;
+          id?: string;
+          invoice_id?: string | null;
+          kind?: string;
+          purchase_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "credit_transactions_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "credit_transactions_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "credit_transactions_purchase_id_fkey";
+            columns: ["purchase_id"];
+            isOneToOne: false;
+            referencedRelation: "credit_purchases";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       companies: {
         Row: {
           address: string;
@@ -562,6 +711,13 @@ export type Database = {
           account_exists: boolean;
           email_confirmed: boolean;
         }[];
+      };
+      complete_credit_purchase: {
+        Args: {
+          p_provider_transaction_id: string;
+          p_purchase_id: string;
+        };
+        Returns: string;
       };
       create_invoice_with_items: {
         Args: {

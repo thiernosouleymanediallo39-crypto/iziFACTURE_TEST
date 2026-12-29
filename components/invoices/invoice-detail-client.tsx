@@ -44,6 +44,7 @@ import { computeLineTotal } from "@/lib/invoice-math";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { formatDateDMY } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { INVOICE_CREDIT_COST } from "@/lib/credits";
 import { downloadInvoicePdf } from "@/lib/pdf/download-invoice-pdf";
 import {
   PAYMENT_METHODS,
@@ -69,6 +70,7 @@ export function InvoiceDetailClient({ invoiceId }: InvoiceDetailClientProps) {
     hydrated,
     invoices,
     company,
+    subscriptionUntil,
     notify,
     getInvoiceById,
     updateInvoiceStatus,
@@ -255,8 +257,19 @@ export function InvoiceDetailClient({ invoiceId }: InvoiceDetailClientProps) {
     setSheetTapCount((c) => c + 1);
   };
 
+  // Un brouillon est gratuit : le partager reviendrait à contourner les crédits.
+  const blockedAsDraft = () => {
+    if (invoice.status !== "draft") return false;
+    notify(
+      `Ce document est un brouillon. Changez son statut pour l'émettre${subscriptionUntil ? "" : ` (${INVOICE_CREDIT_COST} crédits)`} avant de le partager.`,
+      "info"
+    );
+    return true;
+  };
+
   const handleDownloadPdf = async () => {
     setPdfBtnTap((c) => c + 1);
+    if (blockedAsDraft()) return;
     if (downloadingPdf) return;
     setDownloadingPdf(true);
     try {
@@ -271,6 +284,7 @@ export function InvoiceDetailClient({ invoiceId }: InvoiceDetailClientProps) {
 
   const handleShareWhatsApp = () => {
     setWaBtnTap((c) => c + 1);
+    if (blockedAsDraft()) return;
     window.setTimeout(() => {
       setWhatsAppModalOpen(true);
     }, 95);

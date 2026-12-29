@@ -73,6 +73,8 @@ interface AppStoreContextValue {
   invoices: InvoiceRecord[];
   savedProducts: RememberedProduct[];
   company: CompanySettings;
+  credits: number;
+  subscriptionUntil: string | null;
   hydrated: boolean;
   notify: (message: string, variant?: ToastVariant) => void;
   updateCompanySettings: (
@@ -171,6 +173,10 @@ export function AppStoreProvider({
   const [savedProducts, setSavedProducts] = useState<RememberedProduct[]>(
     initialData?.savedProducts ?? []
   );
+  const [credits, setCredits] = useState<number>(initialData?.credits ?? 0);
+  const [subscriptionUntil, setSubscriptionUntil] = useState<string | null>(
+    initialData?.subscriptionUntil ?? null
+  );
   const [prevInitialData, setPrevInitialData] = useState(initialData);
 
   // Synchronise le store client quand les données serveur sont rafraîchies
@@ -181,6 +187,8 @@ export function AppStoreProvider({
     setClients(initialData.clients);
     setInvoices(initialData.invoices);
     setSavedProducts(initialData.savedProducts);
+    setCredits(initialData.credits);
+    setSubscriptionUntil(initialData.subscriptionUntil);
   }
 
   const notify = useCallback(
@@ -487,6 +495,8 @@ export function AppStoreProvider({
       invoices,
       savedProducts,
       company,
+      credits,
+      subscriptionUntil,
       hydrated: true,
       notify,
       updateCompanySettings,
@@ -514,6 +524,8 @@ export function AppStoreProvider({
       invoices,
       savedProducts,
       company,
+      credits,
+      subscriptionUntil,
       notify,
       updateCompanySettings,
       addInvoice,

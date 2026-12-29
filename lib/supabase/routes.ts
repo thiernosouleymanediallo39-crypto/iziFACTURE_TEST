@@ -9,6 +9,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/invoices",
   "/clients",
   "/products",
+  "/credits",
   "/settings",
   "/help",
   "/onboarding",

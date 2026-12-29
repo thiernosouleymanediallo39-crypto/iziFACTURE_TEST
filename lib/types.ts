@@ -122,6 +122,10 @@ export interface WorkspaceData {
   clients: ClientRecord[];
   invoices: InvoiceRecord[];
   savedProducts: RememberedProduct[];
+  /** Solde de crédits ; débité par Postgres à l'émission d'une facture. */
+  credits: number;
+  /** Fin de l'abonnement en cours (ISO), null sans abonnement actif. */
+  subscriptionUntil: string | null;
 }
 
 export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {

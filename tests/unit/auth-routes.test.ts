@@ -24,6 +24,7 @@ describe("Classification des routes Supabase Auth", () => {
     expect(isProtectedPath("/clients")).toBe(true);
     expect(isProtectedPath("/clients/cli-1")).toBe(true);
     expect(isProtectedPath("/products")).toBe(true);
+    expect(isProtectedPath("/credits")).toBe(true);
     expect(isProtectedPath("/settings")).toBe(true);
     expect(isProtectedPath("/help")).toBe(true);
     expect(isProtectedPath("/onboarding")).toBe(true);

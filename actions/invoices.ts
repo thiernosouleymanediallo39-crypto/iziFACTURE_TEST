@@ -2,12 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  INSUFFICIENT_CREDITS_MESSAGE,
+  isInsufficientCreditsError,
+} from "@/lib/credits";
+import {
   getActiveCompanyContext,
   getActiveCompanyId,
   loadInvoiceById,
   mapInvoiceRow,
   mapProductRow,
 } from "@/lib/data/workspace";
+import { removeInvoicePdf } from "@/lib/data/invoice-pdfs";
 import { computeInvoiceTotals, computeLineTotal } from "@/lib/invoice-math";
 import type { InvoiceDisplayStatus } from "@/lib/mock-dashboard-data";
 import type { Json, Tables } from "@/lib/supabase/database.types";
@@ -168,6 +173,9 @@ export async function createInvoiceAction(
   );
 
   if (rpcError || !rpcData) {
+    if (isInsufficientCreditsError(rpcError)) {
+      return { ok: false, error: INSUFFICIENT_CREDITS_MESSAGE };
+    }
     console.error("[invoices] create_invoice_with_items error:", rpcError?.message);
     return {
       ok: false,
@@ -269,6 +277,9 @@ export async function updateInvoiceAction(
   );
 
   if (rpcError || !rpcData) {
+    if (isInsufficientCreditsError(rpcError)) {
+      return { ok: false, error: INSUFFICIENT_CREDITS_MESSAGE };
+    }
     console.error("[invoices] update_invoice_with_items error:", rpcError?.message);
     return { ok: false, error: "Impossible de mettre à jour cette facture." };
   }
@@ -330,7 +341,8 @@ export async function updateInvoiceStatusAction(
   if (status === "paid_delivered" || status === "paid_not_delivered") {
     const missing = Math.max(0, total - currentPaid);
     if (missing > 0) {
-      await supabase.from("payments").insert({
+      // Solder un brouillon l'émet, donc débite des crédits (triggers Postgres)
+      const { error: payError } = await supabase.from("payments").insert({
         company_id: ctx.companyId,
         invoice_id: id,
         amount: missing,
@@ -339,6 +351,14 @@ export async function updateInvoiceStatusAction(
         note: "Soldée par changement de statut",
         created_by: ctx.userId,
       });
+      if (payError) {
+        return {
+          ok: false,
+          error: isInsufficientCreditsError(payError)
+            ? INSUFFICIENT_CREDITS_MESSAGE
+            : "Impossible de solder cette facture.",
+        };
+      }
     }
   } else if (
     (status === "draft" ||
@@ -371,6 +391,9 @@ export async function updateInvoiceStatusAction(
     .eq("company_id", ctx.companyId);
 
   if (updateError) {
+    if (isInsufficientCreditsError(updateError)) {
+      return { ok: false, error: INSUFFICIENT_CREDITS_MESSAGE };
+    }
     return { ok: false, error: "Impossible de modifier le statut." };
   }
 
@@ -563,15 +586,18 @@ export async function deleteInvoiceAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: deleted, error } = await supabase
     .from("invoices")
     .delete()
     .eq("id", id)
-    .eq("company_id", ctx.companyId);
+    .eq("company_id", ctx.companyId)
+    .select("id");
 
   if (error) {
     return { ok: false, error: "Impossible de supprimer cette facture." };
   }
+  // Le lien envoyé au client cesse aussi de fonctionner.
+  if (deleted.length > 0) await removeInvoicePdf(id);
 
   revalidatePath("/dashboard");
   revalidatePath("/invoices");
