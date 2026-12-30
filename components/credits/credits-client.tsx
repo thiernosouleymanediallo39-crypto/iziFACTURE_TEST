@@ -39,7 +39,7 @@ const PURCHASE_STATUS: Record<
 // Wave est refusé par Maketou depuis le 29/12/2026, Orange Money fonctionne.
 // Mettre à null dès que Maketou a rétabli Wave.
 const PAYMENT_NOTICE: string | null =
-  "Payez de préférence avec Orange Money : les paiements par Wave sont momentanément perturbés.";
+  "Payez avec Orange Money. Wave n'est pas disponible pour le moment.";
 
 type Banner = { tone: "info" | "success" | "error"; text: string };
 
