@@ -55,7 +55,7 @@ try {
   }
   if (product.status === 201) {
     stop(
-      "Le produit accepte 1 FCFA ou n'est pas en « Prix libre » : choisissez « Prix libre » avec un minimum de 300 FCFA."
+      "Le produit accepte 1 FCFA ou n'est pas en « Prix libre » : choisissez « Prix libre » avec un minimum de 1 000 FCFA."
     );
   }
   if (product.body?.code !== "CUSTOMER_PRICE_BELOW_MINIMUM") {

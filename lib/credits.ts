@@ -39,9 +39,9 @@ export interface SubscriptionPlan {
  * renouvellement automatique. Tarifs modifiables librement ici, sans migration.
  */
 export const SUBSCRIPTION_PLANS: readonly SubscriptionPlan[] = [
-  { id: "daily", name: "Jour", days: 1, amount: 300 },
-  { id: "weekly", name: "Semaine", days: 7, amount: 1_900 },
-  { id: "monthly", name: "Mois", days: 30, amount: 5_900 },
+  { id: "daily", name: "Jour", days: 1, amount: 1_000 },
+  { id: "weekly", name: "Semaine", days: 7, amount: 3_500 },
+  { id: "monthly", name: "Mois", days: 30, amount: 7_500 },
 ];
 
 export interface Offer {
