@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { resolveAppOrigin } from "@/lib/app-origin";
+import { resolvePublicOrigin } from "@/lib/app-origin";
 import { storeInvoicePdf } from "@/lib/data/invoice-pdfs";
 import { getActiveCompanyId } from "@/lib/data/workspace";
 import { createClient } from "@/lib/supabase/server";
@@ -29,7 +29,7 @@ export async function shareInvoicePdfAction(
   }
 
   // Un lien vers un ordinateur local serait inutilisable pour le client.
-  const origin = await resolveAppOrigin();
+  const origin = await resolvePublicOrigin();
   if (!origin.startsWith("https://")) {
     return {
       ok: false,

@@ -24,3 +24,14 @@ export async function resolveAppOrigin(): Promise<string> {
 
   return "http://localhost:3000";
 }
+
+/**
+ * Adresse à envoyer à un client. En production, toujours le domaine officiel :
+ * les adresses propres à un déploiement Vercel demandent un compte Vercel.
+ */
+export async function resolvePublicOrigin(): Promise<string> {
+  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return process.env.VERCEL_ENV === "production" && domain
+    ? `https://${domain}`
+    : resolveAppOrigin();
+}

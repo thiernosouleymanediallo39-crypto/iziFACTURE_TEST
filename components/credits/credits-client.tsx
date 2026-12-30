@@ -36,6 +36,11 @@ const PURCHASE_STATUS: Record<
   failed: { label: "Échoué", className: "border-[#D1D5DB] text-[#6B7280]" },
 };
 
+// Wave est refusé par Maketou depuis le 29/12/2026, Orange Money fonctionne.
+// Mettre à null dès que Maketou a rétabli Wave.
+const PAYMENT_NOTICE: string | null =
+  "Payez de préférence avec Orange Money : les paiements par Wave sont momentanément perturbés.";
+
 type Banner = { tone: "info" | "success" | "error"; text: string };
 
 const RESULT_BANNERS: Record<
@@ -258,6 +263,12 @@ export function CreditsPageClient({
             Dakar). Racheter un abonnement ajoute des jours à cette date.
           </p>
         </Card>
+      )}
+
+      {PAYMENT_NOTICE && (
+        <p className="rounded-lg border border-[#FED7AA] bg-[#FFF7ED] px-3.5 py-2.5 text-[13px] text-[#9A3412]">
+          {PAYMENT_NOTICE}
+        </p>
       )}
 
       <div>
