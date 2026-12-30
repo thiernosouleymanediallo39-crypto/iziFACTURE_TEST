@@ -48,7 +48,7 @@ const RESULT_BANNERS: Record<
   },
   failed: {
     tone: "error",
-    text: "Le paiement n'a pas abouti. Si vous avez été débité, votre compte sera mis à jour dès que Maketou confirmera le paiement.",
+    text: "Le paiement n'a pas abouti. Réessayez avec un autre moyen de paiement. Si vous avez été débité, votre compte sera mis à jour dès que Maketou confirmera le paiement.",
   },
   pending: {
     tone: "info",
@@ -305,7 +305,8 @@ export function CreditsPageClient({
         ))}
       </section>
       <p className="text-[12.5px] text-[#6B7280]">
-        Paiement sécurisé par Maketou.
+        Paiement sécurisé par Maketou. Si un moyen de paiement est refusé,
+        revenez en arrière sur la page de paiement et choisissez-en un autre.
       </p>
 
       {purchases.length > 0 && (

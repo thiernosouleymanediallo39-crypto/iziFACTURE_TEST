@@ -1,4 +1,8 @@
-import { settleCreditPurchase } from "@/lib/data/credit-purchases";
+import { z } from "zod";
+import {
+  claimPurchaseCheck,
+  settleCreditPurchase,
+} from "@/lib/data/credit-purchases";
 import {
   fetchMaketouSigningKey,
   getMaketouConfig,
@@ -6,12 +10,18 @@ import {
 } from "@/lib/maketou";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+const NOT_SETTLED = () =>
+  Response.json({ error: "Not settled yet" }, { status: 503 });
+
 /**
  * Webhook de panier Maketou, dont l'URL est transmise à chaque achat.
+ *
+ * Son contenu n'est jamais cru : il indique seulement quel achat revérifier
+ * auprès de l'API Maketou. Une signature invalide ne fait donc pas perdre un
+ * paiement ; elle est journalisée et la vérification est limitée en fréquence.
+ *
  * Maketou ne réessaie que 2 fois : on répond 503 seulement si réessayer peut
- * aboutir, et la page Crédits permet toujours de revérifier un achat en attente.
- * Un rejeu est sans effet, car `complete_credit_purchase` ne crédite un achat
- * qu'une seule fois.
+ * aboutir. Un rejeu est sans effet (`complete_credit_purchase` est idempotent).
  */
 export async function POST(request: Request): Promise<Response> {
   const config = getMaketouConfig();
@@ -21,29 +31,18 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Not configured" }, { status: 503 });
   }
 
-  const signature = request.headers.get("x-cart-signature");
   const body = (await request.json().catch(() => null)) as {
     id?: unknown;
   } | null;
-  if (!signature || !body) {
+  const cartId = z.uuid().safeParse(body?.id);
+  if (!cartId.success) {
     return Response.json({ error: "Invalid request" }, { status: 400 });
-  }
-
-  const publicKey = await fetchMaketouSigningKey();
-  if (!publicKey) {
-    return Response.json({ error: "Signing key unavailable" }, { status: 503 });
-  }
-  if (!verifyMaketouSignature(body, signature, publicKey)) {
-    return Response.json({ error: "Invalid signature" }, { status: 403 });
-  }
-  if (typeof body.id !== "string") {
-    return Response.json({ received: true, ignored: true });
   }
 
   const { data: purchase, error } = await admin
     .from("credit_purchases")
     .select("id, status, created_at")
-    .eq("provider_transaction_id", body.id)
+    .eq("provider_transaction_id", cartId.data)
     .maybeSingle();
   if (error) {
     console.error("[maketou] lookup error:", error.message);
@@ -53,13 +52,25 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ received: true, ignored: true });
   }
 
+  const publicKey = await fetchMaketouSigningKey();
+  const signed =
+    publicKey !== null &&
+    verifyMaketouSignature(
+      body,
+      request.headers.get("x-cart-signature"),
+      publicKey
+    );
+  if (!signed) {
+    console.warn(`[maketou] signature non vérifiée, achat ${purchase.id}`);
+    if (!(await claimPurchaseCheck(admin, purchase.id))) return NOT_SETTLED();
+  }
+
   const { status } = await settleCreditPurchase(
     admin,
-    { id: purchase.id, cartId: body.id, createdAt: purchase.created_at },
+    { id: purchase.id, cartId: cartId.data, createdAt: purchase.created_at },
     config
   );
-  if (status === "unavailable" || status === "pending") {
-    return Response.json({ error: "Not settled yet" }, { status: 503 });
-  }
+  console.info(`[maketou] webhook, achat ${purchase.id} : ${status}`);
+  if (status === "unavailable" || status === "pending") return NOT_SETTLED();
   return Response.json({ received: true });
 }
