@@ -46,11 +46,6 @@ export interface MockInvoice {
   status: InvoiceDisplayStatus;
 }
 
-export const DEMO_USER = {
-  greeting: "Assalamu alaikum Koto Thierno",
-  companyName: "IziFacture",
-};
-
 export const DASHBOARD_KPI_STATS = {
   totalCollected: {
     title: "Total Encaissé",

@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 interface AppShellProps {
   children: ReactNode;
-  user?: AuthUserSummary;
+  user: AuthUserSummary;
   initialData?: WorkspaceData | null;
 }
 
@@ -126,7 +126,7 @@ function AppShellInner({ children, user }: AppShellProps) {
 export function AppShell({ children, user, initialData }: AppShellProps) {
   return (
     <ToastProvider>
-      <AppStoreProvider initialData={initialData}>
+      <AppStoreProvider userFullName={user.fullName} initialData={initialData}>
         <SearchProvider>
           <AuthSessionListener />
           <AppShellInner user={user}>{children}</AppShellInner>

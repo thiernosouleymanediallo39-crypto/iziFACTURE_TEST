@@ -14,7 +14,7 @@ import {
 } from "@/components/dashboard/recent-invoices-table";
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { formatMoney } from "@/lib/money";
-import { DEMO_USER } from "@/lib/mock-dashboard-data";
+import { getGreeting } from "@/lib/greeting";
 import { useMockStore, type InvoiceRecord } from "@/lib/mock-store";
 
 type StatKey = "collected" | "pending" | "overdue" | "clients";
@@ -29,7 +29,7 @@ const STAT_CONTOUR_RGB: Record<StatKey, string> = {
 let hasShownInitialDashboardSkeleton = false;
 
 export function DashboardClient() {
-  const { invoices, clients, company, hydrated } = useMockStore();
+  const { userFullName, invoices, clients, company, hydrated } = useMockStore();
   const currency = company.currency;
   const [isLoading, setIsLoading] = useState(!hasShownInitialDashboardSkeleton);
   const [selectedCard, setSelectedCard] = useState<StatKey | null>(null);
@@ -237,7 +237,7 @@ export function DashboardClient() {
     <div className="animate-soft-fade space-y-6">
       {/* Salutation principale */}
       <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#111827] sm:text-[24px]">
-        {DEMO_USER.greeting}
+        {getGreeting(userFullName)}
       </h1>
 
       {/* 4 cartes de statistiques cliquables (grille 2×2 compacte sur mobile) */}

@@ -96,7 +96,7 @@ export function SignupForm({ supabaseConfigured }: SignupFormProps) {
             type="text"
             autoComplete="name"
             required
-            placeholder="Ex. Koto Thierno"
+            placeholder="Ex. Amadou Sow"
             disabled={isPending}
             className="h-10.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[16px] text-[#111827] placeholder:text-[#9CA3AF] transition-colors focus:border-[#111827] focus:outline-none disabled:bg-[#F9FAFB] sm:text-[13.5px]"
           />

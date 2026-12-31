@@ -68,6 +68,7 @@ export const INITIAL_COMPANY_SETTINGS: CompanySettings =
   DEFAULT_COMPANY_SETTINGS;
 
 interface AppStoreContextValue {
+  userFullName: string;
   companyId: string;
   clients: ClientRecord[];
   invoices: InvoiceRecord[];
@@ -149,11 +150,13 @@ const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
 interface AppStoreProviderProps {
   children: ReactNode;
+  userFullName: string;
   initialData?: WorkspaceData | null;
 }
 
 export function AppStoreProvider({
   children,
+  userFullName,
   initialData,
 }: AppStoreProviderProps) {
   const { toast } = useToast();
@@ -490,6 +493,7 @@ export function AppStoreProvider({
 
   const value = useMemo<AppStoreContextValue>(
     () => ({
+      userFullName,
       companyId,
       clients,
       invoices,
@@ -519,6 +523,7 @@ export function AppStoreProvider({
       removeRememberedProduct,
     }),
     [
+      userFullName,
       companyId,
       clients,
       invoices,
