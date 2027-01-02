@@ -48,6 +48,9 @@ describe("Classification des routes Supabase Auth", () => {
   });
 
   it("distingue les pages réservées aux visiteurs des pages de récupération", () => {
+    // Accueil public : un utilisateur connecté est renvoyé vers son tableau de bord
+    expect(isGuestOnlyAuthPath("/")).toBe(true);
+    expect(isProtectedPath("/")).toBe(false);
     expect(isGuestOnlyAuthPath("/login")).toBe(true);
     expect(isGuestOnlyAuthPath("/signup")).toBe(true);
     expect(isGuestOnlyAuthPath("/forgot-password")).toBe(true);

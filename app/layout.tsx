@@ -21,7 +21,12 @@ export const metadata: Metadata = {
     template: "%s · IziFacture",
   },
   description:
-    "Logiciel de facturation SaaS conçu pour les entrepreneurs africains de la zone FCFA (UEMOA / CEMAC).",
+    "Faites vos factures sur votre téléphone, envoyez-les par WhatsApp et sachez toujours qui vous doit de l'argent. Vos 5 premières factures sont offertes.",
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    siteName: "IziFacture",
+  },
 };
 
 export default function RootLayout({

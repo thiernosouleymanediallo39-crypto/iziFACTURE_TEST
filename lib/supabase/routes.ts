@@ -16,11 +16,13 @@ export const PROTECTED_ROUTE_PREFIXES = [
 ] as const;
 
 /**
- * Routes d'authentification dont on redirige les utilisateurs déjà connectés.
+ * Page d'accueil publique et routes d'authentification dont on redirige les
+ * utilisateurs déjà connectés.
  * Note : /reset-password n'y figure pas car l'utilisateur dispose déjà d'une session
  * temporaire de récupération lorsqu'il définit son nouveau mot de passe.
  */
 export const GUEST_ONLY_AUTH_ROUTES = [
+  "/",
   "/login",
   "/signup",
   "/forgot-password",

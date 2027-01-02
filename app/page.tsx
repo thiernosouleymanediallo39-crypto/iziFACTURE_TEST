@@ -1,5 +1,6 @@
-import { redirect } from "next/navigation";
+import { LandingPage } from "@/components/landing/landing-page";
 
+// Les utilisateurs connectés sont redirigés vers /dashboard par proxy.ts.
 export default function HomePage() {
-  redirect("/dashboard");
+  return <LandingPage />;
 }
